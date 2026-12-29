@@ -1,7 +1,7 @@
 // حاسبة النقدية الذكية Pro — Offline 100%
 // لا يفعّل أي تحديث إلا بعد تنزيل كل ملفات النسخة الجديدة بنجاح،
 // حتى لا تختلط ملفات نسختين أو يفتح التطبيق ناقصاً من دون إنترنت.
-const APP_VERSION = '6.7.0';
+const APP_VERSION = '6.7.1';
 const CACHE_PREFIX = 'cash-calc-v';
 const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
 const APP_SHELL = './index.html';
@@ -23,17 +23,15 @@ const PRECACHE_URLS = [
     './advanced.js',
     './vault.js',
     './sync.js',
+    './firebase-messaging-sw.js',
     './manifest.json',
     './version.json',
     './notifications.json',
     './libs/cairo.css',
-    './libs/font-awesome.min.css',
+    './libs/font-awesome.min.css', // الخطوط مضمنة base64 جوه CSS، فمفيش ملفات webfonts منفصلة
     './libs/sweetalert2.all.min.js',
     './libs/chart.umd.min.js',
     './libs/html2canvas.min.js',
-    './webfonts/fa-brands-400.woff2',
-    './webfonts/fa-regular-400.woff2',
-    './webfonts/fa-solid-900.woff2',
     './icons/icon-72.png',
     './icons/icon-96.png',
     './icons/icon-128.png',
@@ -176,4 +174,48 @@ self.addEventListener('message', event => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
         self.skipWaiting();
     }
+});
+
+
+// إشعارات Web Push الاحتياطية لو وصلت للـService Worker الأساسي.
+// إشعارات Firebase نفسها بتشتغل من firebase-messaging-sw.js المنفصل،
+// حتى مكتبات Firebase الخارجية ما تعطلش فتح التطبيق أوفلاين.
+self.addEventListener('push', event => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch (error) {
+        payload = { body: event.data ? event.data.text() : '' };
+    }
+    const notification = payload.notification || {};
+    const data = payload.data || {};
+    const title = String(notification.title || data.title || payload.title || 'حاسبة النقدية').slice(0, 120);
+    const body = String(notification.body || data.body || payload.body || 'فيه تحديث جديد في الخزنة.').slice(0, 500);
+    event.waitUntil(self.registration.showNotification(title, {
+        body,
+        icon: './icons/icon-192.png',
+        badge: './icons/icon-72.png',
+        data: { url: data.url || payload.url || './index.html' }
+    }));
+});
+
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    const fallback = new URL('./index.html', self.registration.scope);
+    let target = fallback.href;
+    try {
+        const url = new URL((event.notification.data && event.notification.data.url) || fallback.href, fallback.href);
+        if (url.origin === self.location.origin && url.pathname.startsWith(new URL('./', self.registration.scope).pathname)) target = url.href;
+    } catch (error) { /* نستخدم صفحة التطبيق */ }
+    event.waitUntil((async () => {
+        const appRoot = new URL('./', self.registration.scope).pathname;
+        const windows = (await clients.matchAll({ type: 'window', includeUncontrolled: true }))
+            .filter(client => { try { return new URL(client.url).pathname.startsWith(appRoot); } catch (error) { return false; } });
+        for (const client of windows) {
+            if (client.url === target && 'focus' in client) return client.focus();
+        }
+        if (windows.length && 'navigate' in windows[0] && 'focus' in windows[0]) {
+            await windows[0].navigate(target);
+            return windows[0].focus();
+        }
+        return clients.openWindow(target);
+    })());
 });

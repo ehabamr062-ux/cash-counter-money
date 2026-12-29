@@ -6,3 +6,6 @@
 .cloud-sync code{display:block;direction:ltr;text-align:left;overflow-wrap:anywhere;background:var(--input-bg);border:1px solid var(--border-color);border-radius:10px;padding:10px;margin-top:6px;font-size:.82em}
 #cloud-manager-box{margin-top:16px;padding-top:8px;border-top:1px solid var(--border-color)}
 @media(max-width:380px){.cloud-sync .adv-grid{grid-template-columns:1fr}}
+#cloud-push-box{margin-top:16px;padding-top:8px;border-top:1px solid var(--border-color)}
+.cloud-sync .cloud-push-toggle{display:flex;align-items:center;gap:10px;cursor:pointer}
+.cloud-sync .cloud-push-toggle input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--primary-color)}

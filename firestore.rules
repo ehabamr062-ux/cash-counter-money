@@ -64,6 +64,24 @@ service cloud.firestore {
                && request.resource.data.role != 'manager');
         allow delete: if isManager(shopId)
           && memberUid != get(shopPath(shopId)).data.ownerUid;
+
+        // توكن إشعارات Web Push لكل جهاز. صاحب الحساب بس يكتب توكنه،
+        // والمدير يقدر يقرأ أجهزة أعضاء محله. التوكن مش كلمة سر، لكنه
+        // ما يتفتحش لأي حد بره المحل.
+        match /devices/{deviceId} {
+          allow get: if isManager(shopId)
+            || (signedIn() && memberUid == request.auth.uid);
+          allow list: if isManager(shopId);
+          allow create, update: if signedIn()
+            && memberUid == request.auth.uid
+            && isMember(shopId)
+            && validText(request.resource.data.token, 4096)
+            && request.resource.data.enabled is bool
+            && validText(request.resource.data.platform, 240)
+            && validText(request.resource.data.updatedAt, 40);
+          allow delete: if isManager(shopId)
+            || (signedIn() && memberUid == request.auth.uid);
+        }
       }
 
       match /vaultSessions/{sessionId} {

@@ -12,24 +12,48 @@ const $ = id => document.getElementById(id);
 const CONFIG_KEY = 'cashCloudSyncConfigV1';
 const SESSION_KEY = 'cashCloudSyncSessionV1';
 const ROLE_KEY = 'cashCloudSyncRoleV1';
+const PUSH_TOKEN_KEY = 'cashPushTokenV1';
+const PUSH_ENABLED_KEY = 'cashPushEnabledV1';
+const PUSH_DEVICE_KEY = 'cashPushDeviceIdV1';
+const PUSH_CLOUD_SIGNATURE_KEY = 'cashPushCloudSignatureV1';
+// إعدادات تطبيق الويب العامة لمشروع Firebase Spark الخاص بحاسبة النقدية.
+// دي مش كلمة سر؛ الحماية من تسجيل الدخول وقواعد Firestore. ربطها هنا
+// بيخلي عمرو والكاشير ما يكتبوش Project ID أو API Key يدوياً.
+const DEFAULT_FIREBASE_CONFIG = Object.freeze({
+  apiKey:'AIzaSyCUmTsa2z1-m3BGwP7TNRRnzeE1k11p0nY',
+  authDomain:'cash-counter-money.firebaseapp.com',
+  projectId:'cash-counter-money',
+  messagingSenderId:'32295095996',
+  appId:'1:32295095996:web:77fb2e31b917c37ba18ab9'
+});
+const DEFAULT_VAPID_PUBLIC_KEY = 'BDZLj2cmZLKCRLM9X627sdl1-QA44Bm6SP8HfEE8sxsB_fn9YA9bSDF_WJzduXwcf6ZNg2xFRLJb7JoE5NHJOOc';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parse = (k, f) => { try { const v = JSON.parse(S?.getItem(k) || ''); return v ?? f; } catch { return f; } };
 const nowIso = () => new Date().toISOString();
 const uid = () => 'cash-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
 
-let config = parse(CONFIG_KEY, {projectId:'', apiKey:'', shopId:'', shopName:'', displayName:'', email:''});
+const storedConfig = parse(CONFIG_KEY, {});
+let config = {
+  ...DEFAULT_FIREBASE_CONFIG,
+  shopId:storedConfig.shopId || '', shopName:storedConfig.shopName || '',
+  displayName:storedConfig.displayName || '', email:storedConfig.email || ''
+};
 let session = parse(SESSION_KEY, null);
 let remoteRole = S?.getItem(ROLE_KEY) || '';
-let status = {state:'local', text:'محلي على الجهاز ده دلوقتي — المزامنة السحابية لسه مش مفعّلة.', lastSyncAt:null, pending:0};
+let status = {state:'setup', text:'Firebase مربوط جاهز. سجّل الدخول واعمل المحل أو اكتب رقم المحل عشان المزامنة تشتغل.', lastSyncAt:null, pending:0};
 let syncing = false;
 let debounceTimer = null;
+let pushStatusText = '';
+let messagingContextPromise = null;
+let foregroundPushBound = false;
 
 function saveConfig() { S?.setItem(CONFIG_KEY, JSON.stringify(config)); }
 function saveSession() {
   if (session) S?.setItem(SESSION_KEY, JSON.stringify(session));
   else S?.removeItem(SESSION_KEY);
 }
-function configured() { return /^[a-z0-9-]{4,80}$/.test(config.projectId || '') && String(config.apiKey || '').length >= 20 && /^[A-Za-z0-9-]{4,100}$/.test(config.shopId || ''); }
+function firebaseConfigured() { return config.projectId === DEFAULT_FIREBASE_CONFIG.projectId && config.apiKey === DEFAULT_FIREBASE_CONFIG.apiKey; }
+function configured() { return firebaseConfigured() && /^[A-Za-z0-9-]{4,100}$/.test(config.shopId || ''); }
 function pendingCount() {
   const data = window.CashVault?.data?.();
   if (!data) return 0;
@@ -42,7 +66,8 @@ function setStatus(state, text) {
 }
 function statusText() {
   const p = pendingCount();
-  if (!configured() || !session) return 'محلي على الجهاز ده دلوقتي — المزامنة السحابية لسه مش مفعّلة.';
+  if (!session) return 'Firebase مربوط جاهز. سجّل الدخول من هنا، وبيانات الخزنة شغالة محلياً وأوفلاين لحد ما تربط المحل.';
+  if (!configured()) return 'Firebase مربوط جاهز. المدير يعمل محل جديد، والكاشير يكتب رقم المحل اللي المدير يبعته له.';
   if (!navigator.onLine) return `أوفلاين — الشغل محفوظ على الجهاز${p ? `، وفيه ${p} حركة مستنية المزامنة` : ''}.`;
   return status.text + (p ? ` (${p} مستنية)` : '');
 }
@@ -102,6 +127,7 @@ async function signInOrUp(create) {
   if ($('cloud-password')) $('cloud-password').value = '';
   setStatus('signed-in', 'اتسجل الدخول. كمّل ربط المحل وبعدها دوس مزامنة الآن.');
   renderStatus();
+  savePushTokenToCloud().catch(() => {});
 }
 async function ensureToken() {
   if (!session?.refreshToken) throw new Error('سجّل الدخول الأول.');
@@ -128,7 +154,7 @@ async function fsRequest(path, options = {}) {
   if (!res.ok) {
     const msg = data?.error?.message || '';
     if (res.status === 403) throw new Error('Firebase رفض الصلاحية. اتأكد إن قواعد الأمان منشورة وإن المدير ضاف حسابك للمحل.');
-    if (res.status === 400) throw new Error('Firebase رفض البيانات. راجع Project ID وقواعد الأمان.');
+    if (res.status === 400) throw new Error('Firebase رفض البيانات. راجع قواعد الأمان وحاول تاني.');
     throw new Error(msg || 'المزامنة ما كملتش. الشغل محفوظ محلياً وهيتحاول تاني.');
   }
   return data;
@@ -261,7 +287,7 @@ async function push() {
 async function syncNow(reason = 'manual') {
   if (syncing) return;
   readForm(false);
-  if (!configured()) { setStatus('setup', 'المزامنة لسه مش مربوطة. كمّل بيانات Firebase والمحل من الإعدادات.'); return; }
+  if (!configured()) { setStatus('setup', 'Firebase مربوط جاهز. المدير يعمل محل جديد، والكاشير يكتب رقم المحل من الإعدادات.'); return; }
   if (!session) { setStatus('setup', 'سجّل الدخول من إعدادات المزامنة الأول.'); return; }
   if (!navigator.onLine) { setStatus('offline', statusText()); return; }
   syncing = true; setStatus('syncing', 'بنزامن سحب الخزنة…');
@@ -269,6 +295,7 @@ async function syncNow(reason = 'manual') {
     await pull();
     await push();
     await pull();
+    await savePushTokenToCloud().catch(() => {});
     status.lastSyncAt = nowIso();
     setStatus('ok', `المزامنة شغالة ✅ آخر مزامنة ${new Date(status.lastSyncAt).toLocaleTimeString('ar-EG')}`);
   } catch (e) {
@@ -288,10 +315,124 @@ async function run(action) {
   catch (e) { setStatus('error', e.message || 'حصلت مشكلة.'); toast(status.text, 'warning'); }
 }
 
+
+/* ---------- Web Push notifications (Firebase Cloud Messaging) ---------- */
+function pushDeviceId() {
+  let id = S?.getItem(PUSH_DEVICE_KEY) || '';
+  if (!/^[A-Za-z0-9-]{8,100}$/.test(id)) { id = uid(); S?.setItem(PUSH_DEVICE_KEY, id); }
+  return id;
+}
+function pushSupported() {
+  return typeof window !== 'undefined' && window.isSecureContext
+    && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+}
+function renderPush() {
+  const box = $('cloud-push-enabled');
+  const el = $('cloud-push-status');
+  const enabled = S?.getItem(PUSH_ENABLED_KEY) === 'true' && !!S?.getItem(PUSH_TOKEN_KEY);
+  if (box) box.checked = enabled;
+  if (!el) return;
+  if (!pushSupported()) el.textContent = 'الإشعارات مش مدعومة على المتصفح ده. جرّب Chrome على الموبايل بعد تثبيت التطبيق.';
+  else if (Notification.permission === 'denied') el.textContent = 'إذن الإشعارات مقفول من المتصفح. افتح إعدادات الموقع واسمح بالإشعارات، وبعدها فعّل المربع ده.';
+  else el.textContent = pushStatusText || (enabled
+    ? 'الإشعارات مفعّلة على الجهاز ده، والتوكن محفوظ.'
+    : 'علّم على المربع عشان نطلب إذن الإشعارات ونحفظ توكن الجهاز ده.');
+}
+async function messagingContext() {
+  if (!pushSupported()) throw new Error('الإشعارات مش مدعومة على المتصفح ده.');
+  if (!messagingContextPromise) {
+    messagingContextPromise = (async () => {
+      // مكتبات Firebase بتتحمل من الإنترنت وقت تفعيل الإشعارات بس،
+      // فالتطبيق الأساسي يفضل خفيف وشغال أوفلاين من الكاش.
+      const [{initializeApp, getApps, getApp}, messagingModule] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js')
+      ]);
+      if (!(await messagingModule.isSupported())) throw new Error('الإشعارات مش مدعومة على المتصفح ده.');
+      const app = getApps().length ? getApp() : initializeApp(DEFAULT_FIREBASE_CONFIG);
+      const messaging = messagingModule.getMessaging(app);
+      const registration = await navigator.serviceWorker.register('./firebase-messaging-sw.js', {
+        scope:'./firebase-cloud-messaging-push-scope', updateViaCache:'none'
+      });
+      await navigator.serviceWorker.ready;
+      if (!foregroundPushBound) {
+        foregroundPushBound = true;
+        messagingModule.onMessage(messaging, payload => {
+          const title = String(payload?.notification?.title || payload?.data?.title || 'حاسبة النقدية').slice(0, 120);
+          const body = String(payload?.notification?.body || payload?.data?.body || 'فيه تحديث جديد في الخزنة.').slice(0, 500);
+          registration.showNotification(title, {
+            body, icon:new URL('./icons/icon-192.png', window.location.href).href, badge:new URL('./icons/icon-72.png', window.location.href).href,
+            data:{url:payload?.data?.url || './index.html'}
+          }).catch(() => toast(`${title}: ${body}`));
+        });
+      }
+      return {messaging, messagingModule, registration};
+    })().catch(error => { messagingContextPromise = null; throw error; });
+  }
+  return messagingContextPromise;
+}
+async function savePushTokenToCloud() {
+  const token = S?.getItem(PUSH_TOKEN_KEY) || '';
+  const enabled = S?.getItem(PUSH_ENABLED_KEY) === 'true';
+  if (!token || !session || !configured()) return false;
+  const signature = [config.shopId, session.uid, pushDeviceId(), enabled ? token : 'disabled'].join('|');
+  if (S?.getItem(PUSH_CLOUD_SIGNATURE_KEY) === signature) return true;
+  await patchDoc(`shops/${config.shopId}/members/${session.uid}/devices/${pushDeviceId()}`, {
+    token:enabled ? token : '', enabled, platform:String(navigator.userAgent || '').slice(0, 240),
+    updatedAt:nowIso()
+  });
+  S?.setItem(PUSH_CLOUD_SIGNATURE_KEY, signature);
+  return true;
+}
+async function enablePush(options = {}) {
+  if (!pushSupported()) throw new Error('الإشعارات مش مدعومة على المتصفح ده. جرّب Chrome على الموبايل.');
+  if (!navigator.onLine) throw new Error('فعّل الإشعارات وانت متصل بالنت مرة واحدة، وبعدها التوكن يفضل محفوظ.');
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') throw new Error('إذن الإشعارات ما اتوافقش عليه. اسمح بالإشعارات من إعدادات المتصفح وحاول تاني.');
+  const {messaging, messagingModule, registration} = await messagingContext();
+  const token = await messagingModule.getToken(messaging, {
+    vapidKey:DEFAULT_VAPID_PUBLIC_KEY, serviceWorkerRegistration:registration
+  });
+  if (!token) throw new Error('ما قدرناش نجيب توكن الإشعارات. اتأكد من النت وحاول تاني.');
+  S?.setItem(PUSH_TOKEN_KEY, token);
+  S?.setItem(PUSH_ENABLED_KEY, 'true');
+  S?.removeItem(PUSH_CLOUD_SIGNATURE_KEY);
+  let cloudSaved = false;
+  try { cloudSaved = await savePushTokenToCloud(); } catch { cloudSaved = false; }
+  pushStatusText = cloudSaved
+    ? 'الإشعارات مفعّلة على الجهاز ده، والتوكن محفوظ في حساب المحل.'
+    : 'الإشعارات مفعّلة والتوكن محفوظ على الجهاز ده. هيتحفظ في حساب المحل بعد تسجيل الدخول وربط المحل ونشر قواعد الأمان المحدثة.';
+  renderPush();
+  if (!options.silent) toast('الإشعارات اتفعّلت على الجهاز ده ✅');
+}
+async function disablePush() {
+  S?.setItem(PUSH_ENABLED_KEY, 'false');
+  try {
+    const {messaging, messagingModule} = await messagingContext();
+    await messagingModule.deleteToken(messaging);
+  } catch { /* التوكن المحلي هيتمسح حتى لو النت أو المكتبة مش متاحة */ }
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('./firebase-cloud-messaging-push-scope');
+    const subscription = await registration?.pushManager?.getSubscription();
+    await subscription?.unsubscribe();
+  } catch { /* إيقاف التوكن المحلي والسحابي يكمل */ }
+  try { await savePushTokenToCloud(); } catch { /* الإيقاف المحلي هو الأساس */ }
+  S?.removeItem(PUSH_TOKEN_KEY);
+  S?.removeItem(PUSH_CLOUD_SIGNATURE_KEY);
+  pushStatusText = 'الإشعارات مقفولة على الجهاز ده. إذن المتصفح نفسه يقدر يتقفل من إعدادات الموقع.';
+  renderPush();
+  toast('الإشعارات اتقفلت على الجهاز ده.');
+}
+async function refreshPushToken() {
+  if (S?.getItem(PUSH_ENABLED_KEY) !== 'true' || !pushSupported()
+      || Notification.permission !== 'granted' || !navigator.onLine) { renderPush(); return; }
+  try { await enablePush({silent:true}); }
+  catch { pushStatusText = 'الإشعارات مفعّلة والتوكن القديم محفوظ، لكن تحديثه ما كملش دلوقتي.'; renderPush(); }
+}
+
 function readForm(save = true) {
   const get = id => $(id)?.value?.trim();
-  if ($('cloud-project-id')) config.projectId = get('cloud-project-id').toLowerCase();
-  if ($('cloud-api-key')) config.apiKey = get('cloud-api-key');
+  Object.assign(config, DEFAULT_FIREBASE_CONFIG);
   if ($('cloud-shop-id')) config.shopId = get('cloud-shop-id');
   if ($('cloud-shop-name')) config.shopName = get('cloud-shop-name').slice(0, 80);
   if ($('cloud-display-name')) config.displayName = get('cloud-display-name').slice(0, 80);
@@ -312,19 +453,19 @@ function renderStatus() {
   if (pending) pending.textContent = p ? `فيه ${p} حركة محلية مستنية المزامنة، ومحفوظة على الجهاز.` : 'ما فيش حركات مستنية المزامنة.';
   const managerBox = $('cloud-manager-box');
   if (managerBox) managerBox.hidden = remoteRole !== 'manager';
+  renderPush();
 }
 
 function inject() {
+  saveConfig();
   const data = $('tab-data');
   if (!data || $('cloud-sync-card')) { renderStatus(); return; }
   data.insertAdjacentHTML('beforeend', `
   <details id="cloud-sync-card" class="neu-card settings-accordion" open>
     <summary class="neu-card-title"><span class="title-wrap"><i class="fas fa-cloud"></i><span>المزامنة السحابية لسحب الخزنة</span><span class="vault-new">NEW</span></span><i class="fas fa-chevron-down accordion-arrow"></i></summary>
     <div class="accordion-content cloud-sync">
-      <p>Firebase Spark مجاني وبلا بطاقة. الشغل يفضل شغال أوفلاين، وأول ما النت يرجع السحبات تتزامن بين الموبايلات. المدير بس يشوف مبلغ البداية والمتبقي ويراجع، والكاشير يسجل سحبه بس.</p>
+      <p>Firebase Spark مربوط جاهز ومجاني وبلا بطاقة، ومش هتكتب أي أكواد ربط. الشغل يفضل شغال أوفلاين، وأول ما النت يرجع السحبات تتزامن بين الموبايلات. المدير بس يشوف مبلغ البداية والمتبقي ويراجع، والكاشير يسجل سحبه بس.</p>
       <div id="cloud-sync-status" class="adv-status warn"></div>
-      <label>Firebase Project ID<input id="cloud-project-id" class="adv-field" dir="ltr" autocomplete="off" placeholder="cash-counter-xxxxx"></label>
-      <label>Firebase Web API Key<input id="cloud-api-key" class="adv-field" dir="ltr" autocomplete="off" placeholder="AIza..."></label>
       <label>اسم المحل<input id="cloud-shop-name" class="adv-field" maxlength="80" placeholder="اسم المحل"></label>
       <label>اسمك في المحل<input id="cloud-display-name" class="adv-field" maxlength="80" placeholder="المدير / اسم الكاشير"></label>
       <label>رقم المحل Shop ID<input id="cloud-shop-id" class="adv-field" dir="ltr" autocomplete="off" placeholder="المدير يعمله، والكاشير يكتبه زي ما هو"></label>
@@ -341,8 +482,14 @@ function inject() {
       <div class="adv-grid">
         <button class="adv-btn" id="cloud-copy-shop" type="button">نسخ رقم المحل</button>
         <button class="adv-btn" id="cloud-copy-uid" type="button">نسخ رقم حسابي UID</button>
-        <button class="adv-btn" id="cloud-save-config" type="button">حفظ بيانات الربط</button>
+        <button class="adv-btn" id="cloud-save-config" type="button">حفظ بيانات المحل</button>
         <button class="adv-btn" id="cloud-sign-out" type="button">خروج من المزامنة</button>
+      </div>
+      <div id="cloud-push-box">
+        <h3>🔔 إشعارات الجهاز</h3>
+        <label class="cloud-push-toggle"><input id="cloud-push-enabled" type="checkbox"> تفعيل إشعارات Web Push على الجهاز ده</label>
+        <p id="cloud-push-status"></p>
+        <p>تفعيل الإشعارات بيحفظ توكن الجهاز بس. الإرسال التلقائي عند كل سحب لسه مش شغال، لأنه محتاج خدمة إرسال من سيرفر، وCloud Functions في Firebase محتاجة خطة Blaze. مش هنفعّل أي خطة مدفوعة.</p>
       </div>
       <div id="cloud-manager-box" hidden>
         <h3>👑 إضافة كاشير</h3>
@@ -351,34 +498,44 @@ function inject() {
         <label>رقم حساب الكاشير UID<input id="cloud-cashier-uid" class="adv-field" dir="ltr" autocomplete="off"></label>
         <button class="adv-btn primary" id="cloud-add-cashier" type="button" style="width:100%">إضافة الكاشير للمحل</button>
       </div>
-      <p>بيانات الربط وكلمة السر مش بتدخل النسخة الاحتياطية. لو قفلت المزامنة أو النت قطع، بيانات الخزنة المحلية ما تتمسحش.</p>
+      <p>كلمة السر وتوكن الإشعارات مش بيدخلوا النسخة الاحتياطية. لو قفلت المزامنة أو النت قطع، بيانات الخزنة المحلية ما تتمسحش.</p>
     </div>
   </details>`);
-  $('cloud-project-id').value = config.projectId || '';
-  $('cloud-api-key').value = config.apiKey || '';
   $('cloud-shop-name').value = config.shopName || '';
   $('cloud-display-name').value = config.displayName || '';
   $('cloud-shop-id').value = config.shopId || '';
   $('cloud-email').value = config.email || session?.email || '';
-  ['cloud-project-id','cloud-api-key','cloud-shop-name','cloud-display-name','cloud-shop-id','cloud-email'].forEach(id => $(id)?.addEventListener('change', () => readForm()));
+  ['cloud-shop-name','cloud-display-name','cloud-shop-id','cloud-email'].forEach(id => $(id)?.addEventListener('change', () => readForm()));
   $('cloud-sign-in')?.addEventListener('click', () => run(() => signInOrUp(false)));
   $('cloud-sign-up')?.addEventListener('click', () => run(() => signInOrUp(true)));
   $('cloud-create-shop')?.addEventListener('click', () => run(createShop));
   $('cloud-sync-now')?.addEventListener('click', () => syncNow('manual'));
   $('cloud-add-cashier')?.addEventListener('click', () => run(addCashier));
-  $('cloud-save-config')?.addEventListener('click', () => { readForm(); toast('اتحفظت بيانات الربط على الجهاز ده بس.'); });
+  $('cloud-save-config')?.addEventListener('click', () => { readForm(); toast('اتحفظت بيانات المحل على الجهاز ده بس.'); });
   $('cloud-copy-shop')?.addEventListener('click', async () => { readForm(); await navigator.clipboard?.writeText(config.shopId || ''); toast(config.shopId ? 'اتنسخ رقم المحل.' : 'لسه ما فيش رقم محل.', config.shopId ? 'success' : 'warning'); });
   $('cloud-copy-uid')?.addEventListener('click', async () => { await navigator.clipboard?.writeText(session?.uid || ''); toast(session?.uid ? 'اتنسخ رقم حسابك UID.' : 'سجّل الدخول الأول.', session?.uid ? 'success' : 'warning'); });
-  $('cloud-sign-out')?.addEventListener('click', () => {
+  $('cloud-sign-out')?.addEventListener('click', async () => {
+    if (S?.getItem(PUSH_ENABLED_KEY) === 'true') {
+      S?.setItem(PUSH_ENABLED_KEY, 'false');
+      try { await savePushTokenToCloud(); } catch { /* الخروج المحلي يكمل */ }
+      S?.setItem(PUSH_ENABLED_KEY, 'true');
+      S?.removeItem(PUSH_CLOUD_SIGNATURE_KEY);
+    }
     session = null; remoteRole = ''; saveSession(); S?.removeItem(ROLE_KEY);
-    setStatus('local', 'خرجت من المزامنة. بيانات الخزنة المحلية زي ما هي ومش هتتمسح.');
+    setStatus('setup', 'خرجت من المزامنة. بيانات الخزنة المحلية زي ما هي ومش هتتمسح.');
+    renderPush();
+  });
+  $('cloud-push-enabled')?.addEventListener('change', event => {
+    const action = event.target.checked ? enablePush : disablePush;
+    run(action).finally(renderPush);
   });
   renderStatus();
+  refreshPushToken().catch(() => {});
   if (configured() && session && navigator.onLine) setTimeout(() => syncNow('start'), 1200);
 }
 
 if (typeof window !== 'undefined') {
-  window.CashSync = {syncNow, statusText, role:() => remoteRole, uid:() => session?.uid || '', configured, pendingCount};
+  window.CashSync = {syncNow, statusText, role:() => remoteRole, uid:() => session?.uid || '', configured, firebaseConfigured, pendingCount, enablePush, disablePush};
   document.addEventListener('DOMContentLoaded', () => setTimeout(inject, 0));
   if (document.readyState !== 'loading') setTimeout(inject, 0);
   document.addEventListener('cash-vault-changed', e => { renderStatus(); if (e.detail?.reason !== 'vault-remote-merge') scheduleSync(); });
@@ -387,5 +544,5 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow('visible'); });
   setInterval(() => { if (!document.hidden) syncNow('poll'); }, 60000);
 }
-if (typeof module !== 'undefined') module.exports = {encodeFields, decodeFields, encodeValue, decodeValue};
+if (typeof module !== 'undefined') module.exports = {encodeFields, decodeFields, encodeValue, decodeValue, DEFAULT_FIREBASE_CONFIG, DEFAULT_VAPID_PUBLIC_KEY};
 })();
