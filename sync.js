@@ -757,29 +757,42 @@ function renderStatus() {
 
 /* ---------- Serial / QR login screen (like Bayan Mobile Lite) ---------- */
 let loginBound = false;
+function loginGateSatisfied() {
+  // الدخول للتطبيق بعد التسجيل بالكود/QR أو إنشاء محل، أو اختيار
+  // «الدخول محلياً» صراحة. البيانات القديمة ما تتمسحش، لكنها لوحدها
+  // مش بديل عن التسجيل أو الاختيار المحلي في أول فتح.
+  return (configured() && !!(session?.uid && session?.refreshToken))
+    || S?.getItem(LOGIN_CHOICE_KEY) === 'local';
+}
 function showLogin(force = false) {
   const screen = $('serial-login-screen');
   if (!screen) return;
   bindLogin();
   const close = $('login-close-btn');
-  if (close) close.hidden = !(force || configured() || S?.getItem(LOGIN_CHOICE_KEY));
+  // زر الإغلاق للفتح الاختياري من الإعدادات بس، وبعد ما البوابة تكون
+  // عدّت أصلاً. في أول فتح أو بعد فصل الجهاز مفيش إغلاق يتجاوز التسجيل.
+  if (close) close.hidden = !(force && loginGateSatisfied());
   const success = $('login-success-box');
   if (success && !configured()) success.hidden = true;
   screen.hidden = false;
+  document.documentElement.classList.add('serial-login-required');
   document.body.classList.add('serial-login-open');
   renderStatus();
   setTimeout(() => $('cloud-shop-code')?.focus({preventScroll:true}), 50);
 }
 function hideLogin() {
+  if (!loginGateSatisfied()) { showLogin(false); return; }
   stopQrScan();
   const screen = $('serial-login-screen');
   if (screen) screen.hidden = true;
+  document.documentElement.classList.remove('serial-login-required');
   document.body.classList.remove('serial-login-open');
 }
 function maybeShowLoginGate() {
-  // الجهاز المربوط يدخل على طول. اللي اختار محلي قبل كده ما نزنقوش كل مرة.
-  if (configured() && session) { hideLogin(); return; }
-  if (S?.getItem(LOGIN_CHOICE_KEY) === 'local') { hideLogin(); return; }
+  // الجهاز المربوط أو اللي اختار محلي صراحة قبل كده يدخل على طول.
+  // أي جهاز تاني، حتى لو عليه بيانات قديمة، يقف عند شاشة التسجيل
+  // أول مرة ويختار: كود/QR، إنشاء محل، أو دخول محلي صريح.
+  if (loginGateSatisfied()) { hideLogin(); return; }
   showLogin(false);
 }
 function showLoginSuccess(role, showCodes = false) {
@@ -927,7 +940,8 @@ function inject() {
     renderPush();
     const modal = $('settings-modal');
     if (modal) modal.style.display = 'none';
-    showLogin(true);
+    // بعد الفصل لازم تسجيل بالكود/QR أو اختيار محلي صريح، من غير زر إغلاق.
+    showLogin(false);
   });
   $('cloud-push-enabled')?.addEventListener('change', event => {
     const action = event.target.checked ? enablePush : disablePush;

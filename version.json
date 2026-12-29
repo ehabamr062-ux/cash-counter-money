@@ -2,13 +2,14 @@
   "appName": "حاسبة النقدية الذكية Pro",
   "shortName": "حاسبة النقدية",
   "appId": "com.cashcalc.smartpro",
-  "version": "6.8.4",
-  "versionCode": 684,
+  "version": "6.8.5",
+  "versionCode": 685,
   "releaseDate": "2026-12-29",
-  "releaseType": "V6.8.4",
+  "releaseType": "V6.8.5",
   "developer": "عمرو إيهاب",
   "description": "حاسبة نقدية خفيفة مع سجل يومي وإيصال حراري وتقرير واتساب، وتشتغل أوفلاين.",
   "latestChanges": [
+    "أول فتح للتطبيق بقى يقف عند شاشة تسجيل الدخول بالكود أو QR أو إنشاء محل، ومفيش دخول قبل التسجيل أو اختيار الدخول المحلي صراحة، والبيانات القديمة ما تتمسحش.",
     "نافذة تعديل السجل بقت بعنوان صغير ومحتوى يقلب داخلها، وأزرار الحفظ والإلغاء ثابتة ظاهرة تحت من غير قص.",
     "شاشة تسجيل الدخول بقت بالسيريال وQR زي بيان موبايل لايت، من غير إيميل ولا كلمة سر.",
     "الجهاز المربوط يدخل على طول، واللي يختار الدخول المحلي يقدر يربط المحل بعدين من الإعدادات.",
@@ -26,7 +27,7 @@
       "iOS (Safari WebApp)",
       "Desktop (Chrome / Edge / Windows PWA)"
     ],
-    "offlineSupport": "100% Offline with Service Worker v6.8.4",
+    "offlineSupport": "100% Offline with Service Worker v6.8.5",
     "storageEngine": "IndexedDB + Persistent Storage Engine"
   }
 }

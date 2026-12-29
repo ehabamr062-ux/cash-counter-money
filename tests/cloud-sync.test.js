@@ -83,7 +83,7 @@ console.log('offline precache has no missing webfont files');
   assert.match(style,/#settings-menu \.account-field-wrap>input\.account-field-input\{[\s\S]*?border:0!important/);
   assert.match(style,/#settings-menu \.account-field-wrap>i\{[\s\S]*?position:static!important/);
   const index=fs.readFileSync('index.html','utf8');
-  assert.match(index,/qr\.js\?v=6\.8\.4/);
+  assert.match(index,/qr\.js\?v=6\.8\.5/);
   assert.match(appSw,/\.\/qr\.js/);
   console.log('code-only sync + QR + settings fields tests passed');
 })().catch(error => { console.error(error); process.exit(1); });
@@ -147,4 +147,32 @@ console.log('offline precache has no missing webfont files');
   assert.match(style4,/:root\[data-theme="dark"\] \.edit-modal-custom-popup/);
   assert.match(style4,/@media\(max-width:340px\)/);
   console.log('edit-record dialog tests passed');
+}
+
+// 6.8.5 — first open must stop at serial/QR registration or explicit local choice.
+{
+  const index5=fs.readFileSync('index.html','utf8');
+  const sync5=fs.readFileSync('sync.js','utf8');
+  const syncCss5=fs.readFileSync('sync.css','utf8');
+  const version5=JSON.parse(fs.readFileSync('version.json','utf8'));
+  assert.strictEqual(version5.version,'6.8.5');
+  // القرار بيتحسم في أول سكريبت قبل رسم محتوى التطبيق، فمفيش وميض للرئيسية.
+  assert.ok(index5.indexOf('serial-login-required') < index5.indexOf('<body>'));
+  assert.match(index5,/cashCloudSyncConfigV1/);
+  assert.match(index5,/cashCloudSyncSessionV1/);
+  assert.match(index5,/cashSerialLoginChoiceV1.*===.*local/s);
+  assert.match(syncCss5,/html\.serial-login-required body>:not\(#serial-login-screen\)\{visibility:hidden!important\}/);
+  assert.match(syncCss5,/html\.serial-login-required #serial-login-screen\{display:block!important\}/);
+  assert.match(sync5,/function loginGateSatisfied\(\)/);
+  assert.match(sync5,/configured\(\) && !!\(session\?\.uid && session\?\.refreshToken\)/);
+  assert.match(sync5,/S\?\.getItem\(LOGIN_CHOICE_KEY\) === 'local'/);
+  // زر الإغلاق ما يتجاوزش البوابة: اختياري من الإعدادات وبعد عدّيها بس.
+  assert.match(sync5,/close\.hidden = !\(force && loginGateSatisfied\(\)\)/);
+  assert.doesNotMatch(sync5,/close\.hidden = !\(force \|\| configured\(\)/);
+  // hideLogin نفسه ما يفتحش التطبيق قبل التسجيل أو الاختيار المحلي.
+  assert.match(sync5,/function hideLogin\(\) \{\s*if \(!loginGateSatisfied\(\)\) \{ showLogin\(false\); return; \}/);
+  // فصل الجهاز يرجّع للبوابة من غير إغلاق، والاختيار المحلي صريح ومحفوظ.
+  assert.match(sync5,/بعد الفصل لازم تسجيل بالكود\/QR أو اختيار محلي صريح[\s\S]*?showLogin\(false\)/);
+  assert.match(sync5,/login-local-btn[\s\S]*?setItem\(LOGIN_CHOICE_KEY, 'local'\)[\s\S]*?hideLogin\(\)/);
+  console.log('first-open serial login gate tests passed');
 }

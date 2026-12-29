@@ -52,4 +52,8 @@
 .serial-login-success #login-invite-qr{width:min(230px,78vw);margin:12px auto 0}
 .serial-login-success #login-invite-qr svg{display:block;width:100%;height:auto;border-radius:12px;background:#fff}
 body.serial-login-open{overflow:hidden}
+/* 6.8.5 — أول فتح: شاشة التسجيل قبل أي محتوى من التطبيق، من غير وميض */
+html.serial-login-required body{overflow:hidden}
+html.serial-login-required body>:not(#serial-login-screen){visibility:hidden!important}
+html.serial-login-required #serial-login-screen{display:block!important}
 @media(max-width:380px){.serial-login-grid{grid-template-columns:1fr}.serial-login-card{padding:18px 14px;border-radius:20px}}
