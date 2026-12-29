@@ -2464,7 +2464,7 @@ const userName = AppStorage.getItem('userName') || 'user';
                 version:'5.0',exportDate:new Date().toISOString(),appName:'حاسبة النقد الاحترافية',
                 user:{name:AppStorage.getItem('userName')||'',phone:AppStorage.getItem('userPhone')||'',role:AppStorage.getItem('userRole')||'',email:AppStorage.getItem('userEmail')||'',avatar:AppStorage.getItem('userAvatar')||'👤',avatarImage:AppStorage.getItem('userAvatarImage')||'',storeName:AppStorage.getItem('storeName')||'',storePhone:AppStorage.getItem('storePhone')||'',storeAddress:AppStorage.getItem('storeAddress')||'',storeTax:AppStorage.getItem('storeTax')||''},
                 settings,inputs:parse('cashCalculatorInputs',{}),mathHistory:parse('mathCalculatorHistory',[]),
-                history:Array.isArray(history)?history:[],totalRecords:Array.isArray(history)?history.length:0,...(window.CashFeatures?.backupExtra()||{}),...(window.CashAdvanced?.backupExtra()||{})
+                history:Array.isArray(history)?history:[],totalRecords:Array.isArray(history)?history.length:0,...(window.CashFeatures?.backupExtra()||{}),...(window.CashAdvanced?.backupExtra()||{}),...(window.CashVault?.backupExtra()||{})
             };
         };
 
@@ -2659,9 +2659,10 @@ if (isFullBackup && result.isDenied) {
                                     }
                                     if(parsed.inputs&&typeof parsed.inputs==='object'&&!Array.isArray(parsed.inputs))AppStorage.setItem('cashCalculatorInputs',JSON.stringify(parsed.inputs));
                                     if(Array.isArray(parsed.mathHistory))AppStorage.setItem('mathCalculatorHistory',JSON.stringify(parsed.mathHistory.slice(0,20)));
-                                    window.CashFeatures?.restoreExtra(parsed);window.CashAdvanced?.restoreExtra(parsed); loadSettings(); loadStoreSettings(); loadInputs();
+                                    window.CashFeatures?.restoreExtra(parsed);window.CashAdvanced?.restoreExtra(parsed);window.CashVault?.restoreExtra(parsed,'replace'); loadSettings(); loadStoreSettings(); loadInputs();
                                 }
 
+                                if(isFullBackup && result.isConfirmed)window.CashVault?.restoreExtra(parsed,'merge');
                                 loadHistory(document.getElementById('date-filter-input')?.value || null);
                                 calculateTotal();
                                 playSound('success');
@@ -4025,6 +4026,7 @@ const history = indexedHistory();
             const historyCard = document.getElementById('history-card');
             const settingsModal = document.getElementById('settings-modal'); const statsCardEl=document.getElementById('stats-card'); if(statsCardEl)statsCardEl.hidden=true;
             const asideCardEl=document.getElementById('aside-money-card'); if(asideCardEl)asideCardEl.hidden=true;
+            const vaultCardEl=document.getElementById('vault-card'); if(vaultCardEl)vaultCardEl.hidden=true;
 
             // إعادة تعيين العرض الافتراضي (إظهار الكل مؤقتاً)
             calcCard.style.display = 'block';
@@ -4061,6 +4063,11 @@ const history = indexedHistory();
                     calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
                     document.getElementById('math-calc-card').style.display='none';
                     if(asideCardEl){asideCardEl.hidden=false;window.CashFeatures?.renderAsideMoney?.();window.scrollTo({top:0,behavior:'auto'});}
+                    break;
+                case 'vault':
+                    calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
+                    document.getElementById('math-calc-card').style.display='none';
+                    if(vaultCardEl){vaultCardEl.hidden=false;window.CashVault?.render?.();window.scrollTo({top:0,behavior:'auto'});}
                     break;
                 case 'stats':
                     calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
@@ -4674,7 +4681,7 @@ const history = indexedHistory();
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.5.1';
+        const CURRENT_APP_VERSION = '6.6.0';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {

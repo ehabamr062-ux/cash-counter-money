@@ -1,0 +1,68 @@
+/* سحب من الخزنة — موبايل عمودي خفيف */
+.vault-entry-btn{width:100%;min-height:58px;margin:12px 0;border:1.5px solid var(--border-color);border-radius:16px;background:linear-gradient(135deg,var(--primary-color),#6d28d9);color:#fff;font-weight:900;font-size:1.05em;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;box-shadow:0 8px 22px rgba(109,40,217,.22)}
+.vault-new{display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#fff;border-radius:999px;padding:2px 8px;font-size:.62em;font-weight:900;letter-spacing:.04em;vertical-align:middle}
+.vault-card{padding:16px}
+.vault-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.vault-head h2{margin:0;color:var(--text-color);font-size:1.45em}
+.vault-head p{margin:6px 0 0;color:var(--text-muted);font-size:.88em;line-height:1.6}
+#vault-add-btn,.vault-actions button,#vault-save-opening,#vault-review-btn,.vault-next-day{min-height:52px;border:0;border-radius:14px;padding:11px 16px;font-weight:900;cursor:pointer}
+#vault-add-btn,#vault-save-opening,#vault-save-btn,#vault-review-btn{background:var(--primary-color);color:#fff}
+.vault-opening-wrap,.vault-editor,.vault-review,.vault-last-review{margin-top:16px;padding:14px;border:1.5px solid var(--border-color);border-radius:16px;background:var(--input-bg)}
+.vault-opening-wrap label,.vault-editor label,.vault-review label{display:block;font-weight:900;color:var(--text-color);margin:10px 0 7px}
+.vault-opening-row{display:grid;grid-template-columns:1fr auto;gap:9px}
+.vault-opening-row input,.vault-editor>input,.vault-direct-wrap input,.vault-review input{width:100%;min-height:54px;box-sizing:border-box;border:1.5px solid var(--border-color);border-radius:13px;background:var(--card-background);color:var(--text-color);padding:10px 13px;font-size:1.05em}
+.vault-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.vault-summary>div{padding:13px 8px;border-radius:15px;background:var(--input-bg);border:1.5px solid var(--border-color);text-align:center;color:var(--text-color)}
+.vault-summary span{display:block;color:var(--text-muted);font-size:.82em;font-weight:800;line-height:1.5}
+.vault-summary strong{display:block;margin-top:5px;font-size:1.08em;overflow-wrap:anywhere}
+.vault-summary .vault-expected{background:linear-gradient(135deg,var(--primary-color),#6d28d9);color:#fff;border-color:transparent}
+.vault-summary .vault-expected span{color:rgba(255,255,255,.86)}
+.vault-empty-summary{grid-column:1/-1}
+.vault-people{margin-top:16px}
+.vault-people h3,.vault-list-title,.vault-review h3{color:var(--text-color);margin:16px 0 10px}
+.vault-person-row,.vault-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;margin:9px 0;border:1.5px solid var(--border-color);border-radius:15px;background:var(--card-background);color:var(--text-color)}
+.vault-person-row small,.vault-item small{display:block;color:var(--text-muted);margin-top:4px;line-height:1.55}
+.vault-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}
+.vault-mode-switch button{min-height:52px;border-radius:13px;border:1.5px solid var(--border-color);background:var(--card-background);color:var(--text-color);font-weight:900}
+.vault-mode-switch button.active{background:var(--primary-color);color:#fff;border-color:transparent}
+.vault-denominations{display:grid;gap:8px}
+.vault-denomination-row{display:grid;grid-template-columns:92px 1fr 76px;gap:9px;align-items:center;padding:9px;border:1px solid var(--border-color);border-radius:13px;background:var(--card-background)}
+.vault-denomination-value{display:flex;align-items:center;gap:6px;color:var(--text-color);flex-wrap:wrap}
+.vault-denomination-value img{width:58px;height:36px;object-fit:cover;border-radius:7px}
+.vault-denomination-value small{color:var(--text-muted)}
+.vault-denomination-row label{margin:0!important;font-size:.82em}
+.vault-denomination-row input{width:100%;min-height:48px;box-sizing:border-box;border:1.5px solid var(--border-color);border-radius:11px;background:var(--input-bg);color:var(--text-color);padding:8px;text-align:center;font-size:1.05em}
+.vault-denomination-row>strong{text-align:center;color:var(--primary-color);overflow-wrap:anywhere}
+.vault-direct-wrap{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center}
+.vault-draft-total{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:14px;padding:14px;border-radius:14px;background:linear-gradient(135deg,var(--primary-color),#6d28d9);color:#fff;font-weight:900}
+.vault-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+#vault-cancel-btn{background:var(--card-background);color:var(--text-color);border:1.5px solid var(--border-color)}
+.vault-item{align-items:flex-start;flex-wrap:wrap}
+.vault-item-main{flex:1;min-width:190px}
+.vault-item-amount{font-size:1.18em;font-weight:900;color:var(--primary-color);text-align:center}
+.vault-item-amount small{font-size:.65em}
+.vault-item-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.vault-item-actions button{min-height:46px;border-radius:12px;border:1.5px solid var(--border-color);background:var(--input-bg);color:var(--text-color);font-weight:900}
+.vault-item-actions .danger{color:#dc2626}
+.vault-empty{text-align:center;color:var(--text-muted);padding:20px 10px;border:1.5px dashed var(--border-color);border-radius:15px}
+.vault-review p{color:var(--text-muted);line-height:1.7}
+.vault-review-row{display:flex;justify-content:space-between;gap:12px;padding:12px;border-radius:12px;background:var(--card-background);color:var(--text-color);font-weight:900}
+.vault-review-diff{min-height:28px;margin:10px 0;font-weight:900;text-align:center}
+.vault-review-diff.match{color:#047857}.vault-review-diff.surplus{color:#1d4ed8}.vault-review-diff.deficit{color:#dc2626}
+#vault-review-btn,.vault-next-day{width:100%;margin-top:10px}
+.vault-next-day{background:var(--input-bg);color:var(--text-color);border:1.5px solid var(--border-color)}
+.vault-last-review{display:grid;gap:6px;color:var(--text-color)}
+.vault-last-review span{line-height:1.7}.vault-last-review small{color:var(--text-muted)}
+.vault-setting-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:var(--input-bg);border:1px solid var(--border-color);border-radius:12px;font-weight:900;color:var(--text-color)}
+.vault-setting-row input{width:24px;height:24px;accent-color:var(--primary-color)}
+@media(max-width:480px){
+ .vault-card{padding:13px}.vault-head{align-items:stretch}.vault-head h2{font-size:1.25em}#vault-add-btn{padding:10px}
+ .vault-summary{grid-template-columns:1fr 1fr}.vault-summary .vault-expected,.vault-summary .vault-private{grid-column:1/-1}
+ .vault-opening-row{grid-template-columns:1fr}#vault-save-opening{width:100%}
+ .vault-denomination-row{grid-template-columns:76px 1fr 62px;gap:7px;padding:8px}.vault-denomination-value img{width:48px;height:31px}
+ .vault-item-main{min-width:150px}
+}
+@media(max-width:360px){
+ .vault-denomination-row{grid-template-columns:66px 1fr 54px}.vault-denomination-value img{width:42px;height:28px}
+ .vault-summary strong{font-size:.98em}.vault-actions{grid-template-columns:1fr}
+}
