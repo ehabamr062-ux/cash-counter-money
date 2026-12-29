@@ -538,7 +538,7 @@ function inject(){
  }
  const gen=$('tab-general');
  if(gen&&!$('vault-settings-card')){
-  gen.insertAdjacentHTML('beforeend',`<details id="vault-settings-card" class="neu-card settings-accordion" open><summary class="neu-card-title"><span class="title-wrap"><i class="fas fa-vault"></i><span>سحب من الخزنة</span></span><i class="fas fa-chevron-down accordion-arrow"></i></summary><div class="accordion-content"><label class="vault-setting-row" for="vault-show-remaining-all"><span>☑ إظهار المتبقي المتوقع للكل</span><input type="checkbox" id="vault-show-remaining-all"></label><p>من غير الصح، المتبقي يظهر للمدير بس ومش بيتبعت للكاشير في المزامنة. إعدادات المزامنة السحابية في تبويب البيانات.</p></div></details>`);
+  gen.insertAdjacentHTML('beforeend',`<details id="vault-settings-card" class="neu-card settings-accordion"><summary class="neu-card-title"><span class="title-wrap"><i class="fas fa-vault"></i><span>سحب من الخزنة</span></span><i class="fas fa-chevron-down accordion-arrow"></i></summary><div class="accordion-content"><label class="vault-setting-row" for="vault-show-remaining-all"><span>☑ إظهار المتبقي المتوقع للكل</span><input type="checkbox" id="vault-show-remaining-all"></label><p>من غير الصح، المتبقي يظهر للمدير بس ومش بيتبعت للكاشير في المزامنة. إعدادات المزامنة السحابية في تبويب البيانات.</p></div></details>`);
  }
  const card=$('vault-card');
  if(card&&!card.dataset.ready){

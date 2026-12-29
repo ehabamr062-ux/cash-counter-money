@@ -20,3 +20,36 @@
 .cloud-sync .cloud-member-row button{flex:0 0 auto;min-height:44px}
 .cloud-sync #cloud-invite-qr svg{display:block;width:100%;height:auto;border-radius:12px;background:#fff}
 .cloud-sync #cloud-qr-video{max-height:55dvh;object-fit:cover}
+
+/* 6.8.3 — Serial / QR login screen, mobile first */
+.serial-login-screen{position:fixed;inset:0;z-index:9000;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--background-color,#f6f7f9);color:var(--text-color);padding:calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box}
+.serial-login-screen[hidden]{display:none!important}
+.serial-login-card{position:relative;width:min(100%,460px);margin:0 auto;background:var(--card-background);border:1px solid var(--border-color);border-radius:24px;padding:22px 18px;box-shadow:0 14px 40px rgba(15,23,42,.14);box-sizing:border-box}
+.serial-login-close{position:absolute;top:12px;inset-inline-end:12px;width:42px;height:42px;border-radius:12px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-color);font-size:1.05rem;cursor:pointer}
+.serial-login-logo{display:block;width:76px;height:76px;border-radius:20px;margin:2px auto 10px}
+.serial-login-card h1{margin:0;text-align:center;font-size:1.65rem;font-weight:950;color:var(--text-color)}
+.serial-login-subtitle{margin:8px 0 16px;text-align:center;color:var(--text-muted);font-weight:800;line-height:1.7}
+.serial-login-label{display:block;margin:14px 0 7px;font-weight:900;color:var(--text-color)}
+.serial-login-card .cloud-name-select,.serial-login-card .cloud-code-field{width:100%;box-sizing:border-box}
+.serial-login-card .cloud-code-field{min-height:58px;border:2px solid var(--primary-color);border-radius:15px;background:var(--card-background);color:var(--text-color);padding:12px 14px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:1.05rem;font-weight:950;letter-spacing:.05em;text-align:center;text-transform:uppercase}
+.serial-login-card .cloud-name-select{min-height:50px;border:1.5px solid var(--border-color);border-radius:14px;background:var(--input-bg);color:var(--text-color);padding:10px 14px;font-family:Cairo,sans-serif;font-size:1rem;font-weight:850}
+.serial-login-main{width:100%;min-height:56px;margin-top:12px;font-size:1.05rem}
+.serial-login-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.serial-login-grid .adv-btn{min-height:54px}
+.serial-login-card #cloud-qr-video{width:100%;max-height:52dvh;object-fit:cover;border-radius:16px;margin-top:12px;background:#000}
+.serial-login-divider{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:var(--text-muted);font-weight:900}
+.serial-login-divider::before,.serial-login-divider::after{content:"";height:1px;background:var(--border-color);flex:1}
+.serial-login-create,.serial-login-local{width:100%;min-height:54px;margin-top:10px}
+.serial-login-local{background:transparent}
+.serial-login-note{margin:12px 0 0;text-align:center;color:var(--text-muted);font-weight:750;line-height:1.7;overflow-wrap:anywhere}
+.serial-login-success{margin-top:18px;padding:16px;border:1.5px solid var(--primary-color);border-radius:18px;background:var(--input-bg);text-align:center}
+.serial-login-success[hidden]{display:none!important}
+.serial-login-success h2{margin:0 0 8px;color:var(--text-color)}
+.serial-login-success p{color:var(--text-muted);font-weight:800;line-height:1.7}
+.serial-login-success .cloud-code-box{margin:12px 0;padding:14px;border:1.5px dashed var(--primary-color);border-radius:16px;background:var(--card-background);text-align:center}
+.serial-login-success .cloud-code-box[hidden]{display:none!important}
+.serial-login-success .cloud-code-box strong{display:block;direction:ltr;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(1rem,5vw,1.25rem);letter-spacing:.04em;overflow-wrap:anywhere;color:var(--text-color);margin-top:8px}
+.serial-login-success #login-invite-qr{width:min(230px,78vw);margin:12px auto 0}
+.serial-login-success #login-invite-qr svg{display:block;width:100%;height:auto;border-radius:12px;background:#fff}
+body.serial-login-open{overflow:hidden}
+@media(max-width:380px){.serial-login-grid{grid-template-columns:1fr}.serial-login-card{padding:18px 14px;border-radius:20px}}

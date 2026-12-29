@@ -83,13 +83,13 @@ console.log('offline precache has no missing webfont files');
   assert.match(style,/#settings-menu \.account-field-wrap>input\.account-field-input\{[\s\S]*?border:0!important/);
   assert.match(style,/#settings-menu \.account-field-wrap>i\{[\s\S]*?position:static!important/);
   const index=fs.readFileSync('index.html','utf8');
-  assert.match(index,/qr\.js\?v=6\.8\.2/);
+  assert.match(index,/qr\.js\?v=6\.8\.4/);
   assert.match(appSw,/\.\/qr\.js/);
   console.log('code-only sync + QR + settings fields tests passed');
 })().catch(error => { console.error(error); process.exit(1); });
 
 
-// 6.8.2 — sections start at top; sync is immediate and coalesced.
+// 6.8.3 — sections start at top; sync is immediate and coalesced.
 {
   const index2=fs.readFileSync('index.html','utf8');
   const style2=fs.readFileSync('style.css','utf8');
@@ -108,4 +108,43 @@ console.log('offline precache has no missing webfont files');
   assert.doesNotMatch(sync,/setTimeout\(\(\) => syncNow\('start'\), 1200\)/);
   assert.doesNotMatch(sync,/syncNow\('poll'\).*60000/);
   console.log('top-gap + fast sync tests passed');
+}
+
+
+// 6.8.3 — serial/QR login screen + organized searchable settings.
+{
+  const index3=fs.readFileSync('index.html','utf8');
+  const sync3=fs.readFileSync('sync.js','utf8');
+  const style3=fs.readFileSync('style.css','utf8');
+  const syncCss3=fs.readFileSync('sync.css','utf8');
+  assert.match(index3,/id="serial-login-screen"/);
+  assert.match(index3,/تسجيل الدخول/);
+  assert.match(index3,/id="cloud-shop-code"/);
+  assert.match(index3,/id="cloud-scan-qr"/);
+  assert.match(index3,/id="settings-search"/);
+  assert.strictEqual((index3.match(/id="cloud-shop-code"/g)||[]).length,1);
+  assert.doesNotMatch(sync3,/data\.insertAdjacentHTML\('beforeend'/);
+  assert.match(sync3,/data\.insertAdjacentHTML\('afterbegin'/);
+  assert.match(sync3,/maybeShowLoginGate/);
+  assert.match(sync3,/LOGIN_CHOICE_KEY/);
+  assert.match(sync3,/cloud-open-login/);
+  assert.match(style3,/settings-searching/);
+  assert.match(syncCss3,/serial-login-screen/);
+  console.log('serial login + settings organization tests passed');
+}
+
+// 6.8.4 — edit-record dialog stays inside the phone with fixed actions.
+{
+  const script4=fs.readFileSync('script.js','utf8');
+  const style4=fs.readFileSync('style.css','utf8');
+  assert.match(script4,/edit-record-title-main/);
+  assert.match(script4,/edit-record-title-date/);
+  assert.match(script4,/actions: 'edit-record-dialog-actions'/);
+  assert.match(style4,/\.edit-modal-custom-popup\{[\s\S]*?display:flex!important;[\s\S]*?max-height:calc\(100dvh - 16px\)!important/);
+  assert.match(style4,/\.edit-record-dialog-title\{[\s\S]*?font-size:1\.15rem!important/);
+  assert.match(style4,/\.edit-modal-custom-popup \.edit-record-modal-body\{[\s\S]*?overflow-y:auto;/);
+  assert.match(style4,/\.edit-record-dialog-actions\{[\s\S]*?position:sticky!important;[\s\S]*?grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)!important/);
+  assert.match(style4,/:root\[data-theme="dark"\] \.edit-modal-custom-popup/);
+  assert.match(style4,/@media\(max-width:340px\)/);
+  console.log('edit-record dialog tests passed');
 }

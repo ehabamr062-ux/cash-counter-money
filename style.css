@@ -6381,3 +6381,173 @@ body:not(.math-open) .math-container{display:none!important}
 #math-calc-card{margin-top:calc(8px + env(safe-area-inset-top))!important}
 #math-calc-card>div{padding-top:8px!important}
 #math-calc-card h2{margin-top:0!important}
+
+/* 6.8.3 — Settings: searchable, sticky tabs, one clear card at a time */
+#settings-menu .tabs-header{position:sticky;top:-14px;z-index:5;padding-top:14px!important;background:var(--background-color,#f6f7f9)}
+:root[data-theme="dark"] #settings-menu .tabs-header{background:#08090d}
+.settings-search-wrap{display:flex;align-items:center;gap:9px;background:var(--card-background);border:1.5px solid var(--border-color);border-radius:15px;padding:0 12px;margin:0 0 8px;box-sizing:border-box}
+.settings-search-wrap>i{color:var(--primary-color);flex:0 0 auto}
+.settings-search-wrap input{flex:1;min-width:0;min-height:50px;border:0!important;background:transparent!important;box-shadow:none!important;padding:8px 0!important;color:var(--text-color)!important;font-family:Cairo,sans-serif;font-size:1rem;font-weight:800}
+.settings-search-wrap input:focus{outline:none!important}
+.settings-search-wrap button{width:38px;height:38px;flex:0 0 auto;border:0;border-radius:11px;background:var(--input-bg);color:var(--text-color);cursor:pointer}
+.settings-hint{margin:0 2px 14px;color:var(--text-muted);font-weight:750;line-height:1.6}
+.settings-search-empty{margin:18px 0;padding:16px;text-align:center;background:var(--card-background);border:1px dashed var(--border-color);border-radius:16px;color:var(--text-muted);font-weight:850}
+#settings-menu.settings-searching .tab-pane{display:block!important}
+#settings-menu.settings-searching .tabs-header{opacity:.55}
+#settings-menu .tab-pane>details[hidden],#settings-menu .tab-pane>.settings-search-card[hidden]{display:none!important}
+#settings-menu .accordion-content>p{line-height:1.75}
+#settings-menu .adv-grid{gap:10px}
+@media(max-width:520px){#settings-menu .tabs-header{top:-10px;padding-top:10px!important}}
+
+/* 6.8.4 — Edit-record dialog: compact title, internal scroll, fixed actions */
+.swal2-container:has(.edit-modal-custom-popup){
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;
+}
+.edit-modal-custom-popup{
+  display:flex!important;
+  flex-direction:column!important;
+  width:min(96vw,480px)!important;
+  max-width:480px!important;
+  max-height:calc(100dvh - 16px)!important;
+  min-height:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  border-radius:24px!important;
+  background:var(--card-background)!important;
+  color:var(--text-color)!important;
+  box-sizing:border-box!important;
+}
+.edit-modal-custom-popup .edit-record-dialog-title{
+  flex:0 0 auto!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  gap:2px!important;
+  margin:0!important;
+  padding:14px 16px 10px!important;
+  color:var(--text-color)!important;
+  font-size:1.15rem!important;
+  font-weight:950!important;
+  line-height:1.35!important;
+  text-align:center!important;
+}
+.edit-record-title-main{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.edit-record-title-date{
+  max-width:100%;
+  color:var(--text-muted);
+  font-size:.82rem;
+  font-weight:750;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.edit-modal-custom-popup .edit-record-dialog-content{
+  flex:1 1 auto!important;
+  display:flex!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0 12px!important;
+  overflow:hidden!important;
+  color:var(--text-color)!important;
+}
+.edit-modal-custom-popup .edit-record-modal-body{
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  padding:2px 2px 12px;
+  scrollbar-width:thin;
+}
+.edit-modal-custom-popup .swal2-validation-message{
+  flex:0 0 auto!important;
+  margin:0 12px 10px!important;
+}
+.edit-modal-custom-popup .edit-record-dialog-actions{
+  position:sticky!important;
+  bottom:0!important;
+  z-index:2!important;
+  flex:0 0 auto!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  gap:10px!important;
+  width:100%!important;
+  margin:0!important;
+  padding:12px 12px calc(12px + env(safe-area-inset-bottom))!important;
+  border-top:1px solid var(--border-color)!important;
+  background:var(--card-background)!important;
+  box-sizing:border-box!important;
+}
+.edit-modal-custom-popup .edit-record-dialog-actions button{
+  width:100%!important;
+  min-width:0!important;
+  min-height:52px!important;
+  margin:0!important;
+  padding:10px 8px!important;
+  border-radius:14px!important;
+  font-family:Cairo,sans-serif!important;
+  font-size:1rem!important;
+  font-weight:950!important;
+  line-height:1.35!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  box-shadow:none!important;
+}
+.edit-modal-custom-popup .edit-record-dialog-confirm{background:#1d4ed8!important;color:#fff!important}
+.edit-modal-custom-popup .edit-record-dialog-cancel{
+  background:var(--input-bg)!important;
+  color:var(--text-color)!important;
+  border:1px solid var(--border-color)!important;
+}
+.edit-modal-custom-popup .edit-section-card{padding:10px!important;margin-bottom:10px!important}
+.edit-modal-custom-popup .edit-val-input{
+  min-height:48px!important;
+  color:var(--text-color)!important;
+}
+.edit-modal-custom-popup .edit-denomination-row{
+  min-height:58px;
+  padding:6px 8px;
+}
+.edit-modal-custom-popup .edit-btn-step{width:38px;height:44px;border-radius:11px}
+.edit-modal-custom-popup .edit-count-field{
+  height:44px!important;
+  min-height:44px!important;
+  max-width:64px!important;
+  font-size:1.1em!important;
+}
+.edit-modal-custom-popup .edit-note-textarea{
+  min-height:64px!important;
+  color:var(--text-color)!important;
+  background:var(--input-bg)!important;
+  border:1px solid var(--border-color)!important;
+  box-sizing:border-box!important;
+}
+:root[data-theme="dark"] .edit-modal-custom-popup,
+:root[data-theme="dark"] .edit-modal-custom-popup .edit-record-dialog-actions{background:#12141b!important}
+:root[data-theme="dark"] .edit-modal-custom-popup .edit-denomination-row,
+:root[data-theme="dark"] .edit-modal-custom-popup .edit-section-card{background:#171a23!important}
+@media(max-width:380px){
+  .edit-modal-custom-popup{width:calc(100vw - 16px)!important;border-radius:20px!important}
+  .edit-modal-custom-popup .edit-record-dialog-title{padding:11px 12px 8px!important;font-size:1.05rem!important}
+  .edit-record-title-date{font-size:.76rem}
+  .edit-modal-custom-popup .edit-record-dialog-content{padding-inline:8px!important}
+  .edit-modal-custom-popup .edit-record-dialog-actions{gap:8px!important;padding:10px 10px calc(10px + env(safe-area-inset-bottom))!important}
+  .edit-modal-custom-popup .edit-record-dialog-actions button{min-height:50px!important;font-size:.95rem!important}
+  .edit-modal-custom-popup .edit-denom-badge{min-width:42px}
+  .edit-modal-custom-popup .edit-denom-total{min-width:58px;font-size:.8em}
+  .edit-modal-custom-popup .edit-count-field{max-width:52px!important}
+}
+@media(max-width:340px){
+  .edit-modal-custom-popup .edit-denom-badge{min-width:38px;font-size:.8em}
+  .edit-modal-custom-popup .edit-denom-badge .denom-icon{display:none}
+  .edit-modal-custom-popup .edit-denom-total{min-width:50px;font-size:.76em}
+  .edit-modal-custom-popup .edit-btn-step{width:34px}
+  .edit-modal-custom-popup .edit-count-field{min-width:38px!important;max-width:44px!important}
+}
+@media(max-height:560px){
+  .edit-modal-custom-popup .edit-record-dialog-title{padding-block:9px 7px!important}
+  .edit-modal-custom-popup .edit-record-dialog-actions{padding-block:9px calc(9px + env(safe-area-inset-bottom))!important}
+  .edit-modal-custom-popup .edit-record-dialog-actions button{min-height:48px!important}
+}

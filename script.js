@@ -1547,7 +1547,7 @@ const record = indexedRecord(id);
             editHTML += `
                 <div style="margin-top: 8px;">
                     <label style="display: block; margin-bottom: 4px; font-weight: 800; font-size: 0.85em; color: var(--text-color);">ملاحظة على السجل:</label>
-                    <textarea id="edit-note" class="edit-note-textarea" rows="2" placeholder="أضف ملاحظة (اختياري)...">${record.note || ''}</textarea>
+                    <textarea id="edit-note" class="edit-note-textarea" rows="2" placeholder="أضف ملاحظة (اختياري)...">${escapeHtml(record.note || '')}</textarea>
                 </div>
             </div>`;
 
@@ -1610,7 +1610,7 @@ const record = indexedRecord(id);
             };
 
             const { value: formValues } = await Swal.fire({
-                title: `<i class="fas fa-edit"></i> تعديل سجل ${record.timestamp}`,
+                title: `<span class="edit-record-title-main"><i class="fas fa-edit"></i> تعديل سجل</span><span class="edit-record-title-date">${escapeHtml(record.timestamp)}</span>`,
                 html: editHTML,
                 focusConfirm: false,
                 showCancelButton: true,
@@ -1620,9 +1620,15 @@ const record = indexedRecord(id);
                 cancelButtonColor: '#6c757d',
                 background: 'var(--card-background)',
                 color: 'var(--text-color)',
-                width: '95%',
-                maxWidth: '480px',
-                customClass: { popup: 'edit-modal-custom-popup' },
+                width: 'min(96vw, 480px)',
+                customClass: {
+                    popup: 'edit-modal-custom-popup',
+                    title: 'edit-record-dialog-title',
+                    htmlContainer: 'edit-record-dialog-content',
+                    actions: 'edit-record-dialog-actions',
+                    confirmButton: 'edit-record-dialog-confirm',
+                    cancelButton: 'edit-record-dialog-cancel'
+                },
                 preConfirm: () => {
                     const newDetails = {};
                     let newTotal = 0;
@@ -5043,6 +5049,42 @@ ${diffIcon} *الفارق:* ${diff >= 0 ? '+' : ''}${diff.toLocaleString('ar-EG'
                 updateWelcomeMessage();
             }
         }
+
+
+        // بحث الإعدادات: يعرض البطاقات المطابقة من كل الأقسام من غير حذف أو نقل وظائف.
+        (function setupSettingsSearch() {
+            const input = document.getElementById('settings-search');
+            const clear = document.getElementById('settings-search-clear');
+            const empty = document.getElementById('settings-search-empty');
+            const menu = document.getElementById('settings-menu');
+            if (!input || !menu) return;
+            const normalize = value => String(value || '').toLowerCase()
+                .replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+                .replace(/[\u064B-\u065F]/g, '').trim();
+            function apply() {
+                const query = normalize(input.value);
+                clear.hidden = !query;
+                menu.classList.toggle('settings-searching', !!query);
+                let visible = 0;
+                menu.querySelectorAll('.tab-pane > details.settings-accordion, .tab-pane > .settings-search-card').forEach(card => {
+                    const match = !query || normalize(card.textContent).includes(query);
+                    card.hidden = !match;
+                    if (match) visible++;
+                    if (card.tagName === 'DETAILS') {
+                        if (query && match) {
+                            if (card.dataset.searchWasOpen === undefined) card.dataset.searchWasOpen = card.open ? '1' : '0';
+                            card.open = true;
+                        } else if (!query && card.dataset.searchWasOpen !== undefined) {
+                            card.open = card.dataset.searchWasOpen === '1';
+                            delete card.dataset.searchWasOpen;
+                        }
+                    }
+                });
+                empty.hidden = !query || visible > 0;
+            }
+            input.addEventListener('input', apply);
+            clear.addEventListener('click', () => { input.value = ''; apply(); input.focus(); });
+        })();
 
         function handleLogout() {
             Swal.fire({
