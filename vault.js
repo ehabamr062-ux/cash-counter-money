@@ -13,7 +13,8 @@ const currencyNames={egp:'جنيه',usd:'دولار',eur:'يورو'};
 const currency=()=>['egp','usd','eur'].includes(S.getItem('selectedCurrency'))?S.getItem('selectedCurrency'):'egp';
 const profileId=()=>S.getItem('activeCashProfileId')||'default';
 const role=()=>window.CashAdvanced?.role?.()||'manager';
-const isManager=()=>role()!=='cashier';
+const isManager=()=>role()!=='cashier'&&window.CashSync?.role?.()!=='cashier';
+const cloudUid=()=>window.CashSync?.uid?.()||'';
 let deviceId=S.getItem('cashDeviceId'); if(!deviceId){deviceId=uid('device');S.setItem('cashDeviceId',deviceId)}
 
 function cleanCounts(code,raw){
@@ -49,7 +50,9 @@ function cleanWithdrawal(code,x){
   revision:Math.max(1,Math.floor(Number(x.revision)||1)),
   deviceId:String(x.deviceId||deviceId).slice(0,80),
   syncState:['pending','synced','conflict'].includes(x.syncState)?x.syncState:'pending',
-  deletedAt:x.deletedAt?String(x.deletedAt).slice(0,40):null
+  deletedAt:x.deletedAt?String(x.deletedAt).slice(0,40):null,
+  createdBy:String(x.createdBy||'').slice(0,128),
+  updatedBy:String(x.updatedBy||x.createdBy||'').slice(0,128)
  };
  item.amount=amountOf(item,code);
  return item.person&&item.amount>0?item:null;
@@ -61,8 +64,9 @@ function cleanSession(x){
  const openingAmount=money(x.openingAmount);
  const totalWithdrawn=withdrawals.filter(w=>!w.deletedAt).reduce((s,w)=>s+w.amount,0);
  const expectedRemaining=openingAmount-totalWithdrawn;
- const reviewed=x.status==='reviewed'&&x.review&&typeof x.review==='object';
- const countedAmount=reviewed?money(x.review.countedAmount):null;
+ const reviewed=x.status==='reviewed';
+ const hasReview=reviewed&&x.review&&typeof x.review==='object';
+ const countedAmount=hasReview?money(x.review.countedAmount):null;
  return {
   id:String(x.id||uid('vault-session')).slice(0,80),
   profileId:String(x.profileId||'default').slice(0,60),
@@ -72,7 +76,7 @@ function cleanSession(x){
   openingAmount,
   status:reviewed?'reviewed':'open',
   withdrawals,
-  review:reviewed?{
+  review:hasReview?{
    countedAmount,
    expectedRemaining:money(Math.abs(expectedRemaining))*(expectedRemaining<0?-1:1),
    difference:Math.round((countedAmount-expectedRemaining)*100)/100,
@@ -83,7 +87,10 @@ function cleanSession(x){
   updatedAt:String(x.updatedAt||x.createdAt||new Date().toISOString()).slice(0,40),
   revision:Math.max(1,Math.floor(Number(x.revision)||1)),
   deviceId:String(x.deviceId||deviceId).slice(0,80),
-  syncState:['pending','synced','conflict'].includes(x.syncState)?x.syncState:'pending'
+  syncState:['pending','synced','conflict'].includes(x.syncState)?x.syncState:'pending',
+  openingKnown:x.openingKnown!==false,
+  createdBy:String(x.createdBy||'').slice(0,128),
+  updatedBy:String(x.updatedBy||x.createdBy||'').slice(0,128)
  };
 }
 function cleanVault(raw){
@@ -92,8 +99,7 @@ function cleanVault(raw){
   schema:'cash-vault-withdrawals',
   schemaVersion:1,
   settings:{showRemainingToAll:raw?.settings?.showRemainingToAll===true},
-  // بنية جاهزة للمزامنة لاحقاً، لكنها غير مفعّلة ولا ترسل أي بيانات الآن.
-  sync:{enabled:false,provider:null,status:'local-only',deviceId,lastSyncAt:null},
+  sync:raw?.sync&&typeof raw.sync==='object'?raw.sync:{enabled:false,provider:null,status:'local-only',deviceId,lastSyncAt:null},
   sessions
  };
 }
@@ -111,7 +117,7 @@ function currentSession(create=false){
  let session=[...vault.sessions].reverse().find(s=>s.profileId===pid&&s.currency===code&&s.status==='open');
  if(!session&&create){
   const now=new Date().toISOString();
-  session=cleanSession({id:uid('vault-session'),profileId:pid,profileName:window.CashFeatures?.activeProfile?.().name||'',currency:code,date:today(),openingAmount:0,status:'open',withdrawals:[],createdAt:now,updatedAt:now,revision:1,deviceId,syncState:'pending'});
+  session=cleanSession({id:uid('vault-session'),profileId:pid,profileName:window.CashFeatures?.activeProfile?.().name||'',currency:code,date:today(),openingAmount:0,openingKnown:isManager(),status:'open',withdrawals:[],createdAt:now,updatedAt:now,revision:1,deviceId,syncState:'pending',createdBy:cloudUid(),updatedBy:cloudUid()});
   vault.sessions.push(session);
  }
  return session||null;
@@ -131,12 +137,36 @@ function totals(session){
  });
  return {active,withdrawn,expected:(session?.openingAmount||0)-withdrawn,byPerson:[...byPerson.values()].sort((a,b)=>b.total-a.total)};
 }
-function canSeeRemaining(){return isManager()||vault.settings.showRemainingToAll}
+function canSeeRemaining(){const s=currentSession(false);return isManager()||(vault.settings.showRemainingToAll&&s?.openingKnown!==false)}
 function toast(title){window.Swal?.fire({icon:'success',title,toast:true,position:'top-end',showConfirmButton:false,timer:1800})}
+const vaultDialogClasses={
+ container:'vault-dialog-container',
+ popup:'vault-dialog',
+ title:'vault-dialog-title',
+ htmlContainer:'vault-dialog-html',
+ inputLabel:'vault-dialog-label',
+ input:'vault-dialog-input',
+ actions:'vault-dialog-actions',
+ confirmButton:'vault-dialog-confirm',
+ cancelButton:'vault-dialog-cancel',
+ validationMessage:'vault-dialog-validation'
+};
+function vaultFire(...args){
+ const options=args[0]&&typeof args[0]==='object'
+  ?{...args[0]}
+  :{title:args[0],text:args[1],icon:args[2]};
+ return Swal.fire({
+  width:'min(92vw,420px)',
+  padding:0,
+  ...options,
+  customClass:{...vaultDialogClasses,...(options.customClass||{})}
+ });
+}
 function touch(session){
  session.updatedAt=new Date().toISOString();
  session.revision=Math.max(1,Number(session.revision)||1)+1;
  session.syncState='pending';
+ if(cloudUid())session.updatedBy=cloudUid();
 }
 
 function signed(v){return (Number(v)>0?'+':'')+fmt(v)}
@@ -203,10 +233,10 @@ function whatsappMessage(ctx){
  return `${title}\n━━━━━━━━━━━━━━\n\n${body}\n\n━━━━━━━━━━━━━━\n⚡ حاسبة النقدية الذكية Pro`;
 }
 function detailHtml(ctx){
- return `<div style="direction:rtl;text-align:right;line-height:1.8">${detailSections(ctx).map(section=>`<section style="padding:10px 0;border-bottom:2px solid var(--border-color,#ddd)"><h3 style="margin:0 0 8px">${esc(section.title)}</h3>${section.lines.map(line=>`<div style="padding:3px 0">• ${esc(line)}</div>`).join('')}</section>`).join('')}</div>`;
+ return `<div class="vault-detail">${detailSections(ctx).map(section=>`<section class="vault-detail-section"><h3>${esc(section.title)}</h3>${section.lines.map(line=>`<div class="vault-detail-line">• ${esc(line)}</div>`).join('')}</section>`).join('')}</div>`;
 }
 async function viewMovement(ctx){
- await Swal.fire({title:ctx.kind==='review'?'👑 تفاصيل مراجعة مدير الخزنة':'🏦 تفاصيل سحب من الخزنة',html:detailHtml(ctx),confirmButtonText:'تمام',width:'min(94vw,560px)'});
+ await vaultFire({title:ctx.kind==='review'?'👑 تفاصيل مراجعة مدير الخزنة':'🏦 تفاصيل سحب من الخزنة',html:detailHtml(ctx),confirmButtonText:'تمام',width:'min(94vw,560px)'});
 }
 function shareMovement(ctx){
  window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(whatsappMessage(ctx)),'_blank');
@@ -221,8 +251,8 @@ function printMovement(ctx){
  setTimeout(()=>{iframe.contentWindow.focus();iframe.contentWindow.print();setTimeout(()=>iframe.remove(),1000)},150);
 }
 async function editReview(ctx){
- if(!isManager())return Swal.fire('صلاحية مدير','تعديل مراجعة معتمدة للمدير بس.','warning');
- const result=await Swal.fire({title:'تعديل مراجعة مدير الخزنة',input:'number',inputLabel:'اللي اتعد فعلاً في الدرج',inputValue:ctx.session.review.countedAmount,inputAttributes:{min:0,step:'0.01',inputmode:'decimal'},showCancelButton:true,confirmButtonText:'حفظ التعديل',cancelButtonText:'إلغاء',inputValidator:v=>v===''||Number(v)<0?'اكتب مبلغ صحيح':undefined});
+ if(!isManager())return vaultFire('صلاحية مدير','تعديل مراجعة معتمدة للمدير بس.','warning');
+ const result=await vaultFire({title:'تعديل مراجعة مدير الخزنة',input:'number',inputLabel:'اللي اتعد فعلاً في الدرج',inputValue:ctx.session.review.countedAmount,inputAttributes:{min:0,step:'0.01',inputmode:'decimal'},showCancelButton:true,confirmButtonText:'حفظ التعديل',cancelButtonText:'إلغاء',inputValidator:v=>v===''||Number(v)<0?'اكتب مبلغ صحيح':undefined});
  if(!result.isConfirmed)return;
  ctx.session.review.countedAmount=money(result.value);
  ctx.session.review.reviewedAt=new Date().toISOString();
@@ -230,8 +260,8 @@ async function editReview(ctx){
  recalcReview(ctx.session);touch(ctx.session);persist('vault-review-edit');renderVault();toast('تم تعديل مراجعة الخزنة');
 }
 async function deleteReview(ctx){
- if(!isManager())return Swal.fire('صلاحية مدير','حذف مراجعة معتمدة للمدير بس.','warning');
- const result=await Swal.fire({title:'حذف مراجعة مدير الخزنة؟',text:'اليوم هيرجع مفتوح، وكل السحبات هترجع لسه للمراجعة. السحبات نفسها مش هتتمسح.',icon:'warning',showCancelButton:true,confirmButtonText:'حذف المراجعة',cancelButtonText:'إلغاء'});
+ if(!isManager())return vaultFire('صلاحية مدير','حذف مراجعة معتمدة للمدير بس.','warning');
+ const result=await vaultFire({title:'حذف مراجعة مدير الخزنة؟',text:'اليوم هيرجع مفتوح، وكل السحبات هترجع لسه للمراجعة. السحبات نفسها مش هتتمسح.',icon:'warning',showCancelButton:true,confirmButtonText:'حذف المراجعة',cancelButtonText:'إلغاء'});
  if(!result.isConfirmed)return;
  ctx.session.status='open';ctx.session.review=null;
  ctx.session.withdrawals.forEach(w=>{if(!w.deletedAt){w.status='pending';w.updatedAt=new Date().toISOString();w.revision++;w.syncState='pending'}});
@@ -239,18 +269,18 @@ async function deleteReview(ctx){
 }
 async function movementAction(action,movementId){
  const ctx=findContext(movementId);
- if(!ctx)return Swal.fire('الحركة مش موجودة','ممكن تكون اتحذفت أو اتغيرت. حدّث السجل وحاول تاني.','warning');
+ if(!ctx)return vaultFire('الحركة مش موجودة','ممكن تكون اتحذفت أو اتغيرت. حدّث السجل وحاول تاني.','warning');
  if(action==='view')return viewMovement(ctx);
  if(action==='whatsapp')return shareMovement(ctx);
  if(action==='print')return printMovement(ctx);
  if(action==='edit'){
-  if(!canModifySession(ctx.session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والتعديل بعده للمدير بس.','warning');
+  if(!canModifySession(ctx.session))return vaultFire('صلاحية مدير','السحب ده اتراجع واعتمد، والتعديل بعده للمدير بس.','warning');
   if(ctx.kind==='review')return editReview(ctx);
   window.handleBottomNav?.('vault',null);
   return openEditor(ctx.withdrawal,ctx.session);
  }
  if(action==='delete'){
-  if(!canModifySession(ctx.session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والحذف بعده للمدير بس.','warning');
+  if(!canModifySession(ctx.session))return vaultFire('صلاحية مدير','السحب ده اتراجع واعتمد، والحذف بعده للمدير بس.','warning');
   if(ctx.kind==='review')return deleteReview(ctx);
   return deleteWithdrawal(ctx.withdrawal.id,ctx.session.id);
  }
@@ -314,7 +344,7 @@ function renderVault(){
  const manager=isManager();
  const t=totals(session);
 
- $('vault-sync-note').textContent='محلي على الجهاز ده دلوقتي — المزامنة السحابية لسه مش مفعّلة.';
+ $('vault-sync-note').textContent=window.CashSync?.statusText?.()||'محلي على الجهاز ده دلوقتي — المزامنة السحابية لسه مش مفعّلة.';
  $('vault-opening').value=session?.openingAmount||'';
  $('vault-opening').disabled=!manager;
  $('vault-save-opening').hidden=!manager;
@@ -360,12 +390,12 @@ function updateReviewDifference(){
 }
 function openEditor(item,session=currentSession(false)){
  const now=new Date().toISOString();
- draft=item?{...JSON.parse(JSON.stringify(item)),isNew:false,sessionId:session?.id||null,currencyCode:session?.currency||currency()}:{id:uid('withdrawal'),person:'',reason:'',mode:'categories',directAmount:0,counts:{},amount:0,status:'pending',createdAt:now,updatedAt:now,revision:1,deviceId,syncState:'pending',deletedAt:null,isNew:true,sessionId:session?.id||null,currencyCode:session?.currency||currency()};
+ draft=item?{...JSON.parse(JSON.stringify(item)),isNew:false,sessionId:session?.id||null,currencyCode:session?.currency||currency()}:{id:uid('withdrawal'),person:'',reason:'',mode:'categories',directAmount:0,counts:{},amount:0,status:'pending',createdAt:now,updatedAt:now,revision:1,deviceId,syncState:'pending',deletedAt:null,createdBy:cloudUid(),updatedBy:cloudUid(),isNew:true,sessionId:session?.id||null,currencyCode:session?.currency||currency()};
  renderVault();
  setTimeout(()=>{$('vault-editor')?.scrollIntoView({behavior:'smooth',block:'start'});$('vault-person')?.focus({preventScroll:true})},30);
 }
 async function saveOpening(){
- if(!isManager())return Swal.fire('صلاحية مدير','مبلغ بداية الخزنة للمدير بس.','warning');
+ if(!isManager())return vaultFire('صلاحية مدير','مبلغ بداية الخزنة للمدير بس.','warning');
  const amount=money($('vault-opening')?.value);
  const session=currentSession(true);
  session.openingAmount=amount;
@@ -375,13 +405,13 @@ async function saveOpening(){
 function saveWithdrawal(){
  if(!draft)return;
  readDraft();
- if(!draft.person){Swal.fire('مين اللي خد؟','اكتب اسم الشخص اللي سحب الفلوس.','warning');$('vault-person')?.focus();return}
- if(!(draft.amount>0)){Swal.fire('المبلغ ناقص','اكتب المبلغ أو عدّ الفئات.','warning');return}
+ if(!draft.person){vaultFire('مين اللي خد؟','اكتب اسم الشخص اللي سحب الفلوس.','warning');$('vault-person')?.focus();return}
+ if(!(draft.amount>0)){vaultFire('المبلغ ناقص','اكتب المبلغ أو عدّ الفئات.','warning');return}
  const session=draft.sessionId?vault.sessions.find(x=>x.id===draft.sessionId):currentSession(true);
- if(!session)return Swal.fire('اليوم مش موجود','ممكن يكون اتحذف أو اتغير.','warning');
- if(!canModifySession(session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والتعديل بعده للمدير بس.','warning');
+ if(!session)return vaultFire('اليوم مش موجود','ممكن يكون اتحذف أو اتغير.','warning');
+ if(!canModifySession(session))return vaultFire('صلاحية مدير','السحب ده اتراجع واعتمد، والتعديل بعده للمدير بس.','warning');
  const now=new Date().toISOString();
- const clean=cleanWithdrawal(session.currency,{...draft,updatedAt:now,revision:(Number(draft.revision)||1)+(draft.isNew?0:1),deviceId,syncState:'pending',status:session.status==='reviewed'?'reviewed':'pending',deletedAt:null});
+ const clean=cleanWithdrawal(session.currency,{...draft,updatedAt:now,revision:(Number(draft.revision)||1)+(draft.isNew?0:1),deviceId,syncState:'pending',status:session.status==='reviewed'?'reviewed':'pending',deletedAt:null,createdBy:draft.createdBy||cloudUid(),updatedBy:cloudUid()});
  const index=session.withdrawals.findIndex(w=>w.id===clean.id);
  if(index>=0)session.withdrawals[index]=clean;else session.withdrawals.push(clean);
  recalcReview(session);touch(session);draft=null;persist(session.status==='reviewed'?'vault-reviewed-withdrawal-edit':'vault-withdrawals');renderVault();window.playSound?.('save');toast(session.status==='reviewed'?'اتعدل السحب واتحدثت مراجعة المدير':'اتسجل السحب، ولسه للمراجعة');
@@ -389,23 +419,23 @@ function saveWithdrawal(){
 }
 async function deleteWithdrawal(id,sessionId=null){
  const session=sessionId?vault.sessions.find(x=>x.id===sessionId):currentSession(false);if(!session)return;
- if(!canModifySession(session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والحذف بعده للمدير بس.','warning');
+ if(!canModifySession(session))return vaultFire('صلاحية مدير','السحب ده اتراجع واعتمد، والحذف بعده للمدير بس.','warning');
  const item=session.withdrawals.find(w=>w.id===id&&!w.deletedAt);if(!item)return;
- const result=await Swal.fire({title:'حذف سحب '+item.person+'؟',text:`المبلغ ${fmt(item.amount)} ${currencyNames[session.currency]}.${session.status==='reviewed'?' مراجعة المدير هتتحدث تلقائياً بعد الحذف.':''} الحذف هيتسجل للمزامنة بعدين ومش هيتمسح من النسخة الاحتياطية فوراً.`,icon:'warning',showCancelButton:true,confirmButtonText:'حذف',cancelButtonText:'إلغاء'});
+ const result=await vaultFire({title:'حذف سحب '+item.person+'؟',text:`المبلغ ${fmt(item.amount)} ${currencyNames[session.currency]}.${session.status==='reviewed'?' مراجعة المدير هتتحدث تلقائياً بعد الحذف.':''} الحذف هيتسجل للمزامنة بعدين ومش هيتمسح من النسخة الاحتياطية فوراً.`,icon:'warning',showCancelButton:true,confirmButtonText:'حذف',cancelButtonText:'إلغاء'});
  if(!result.isConfirmed)return;
  item.deletedAt=new Date().toISOString();item.updatedAt=item.deletedAt;item.revision++;item.syncState='pending';
  if(draft?.id===id)draft=null;
  recalcReview(session);touch(session);persist(session.status==='reviewed'?'vault-reviewed-withdrawal-delete':'vault-withdrawals');renderVault();toast('تم حذف السحب');
 }
 async function reviewSession(){
- if(!isManager())return Swal.fire('صلاحية مدير','مراجعة آخر اليوم للمدير بس.','warning');
+ if(!isManager())return vaultFire('صلاحية مدير','مراجعة آخر اليوم للمدير بس.','warning');
  const session=currentSession(false);
- if(!session)return Swal.fire('ما فيش يوم مفتوح','ابدأ بمبلغ الخزنة وسجل السحب الأول.','info');
- if($('vault-counted')?.value==='')return Swal.fire('عدّ الدرج الأول','اكتب المبلغ اللي عديته فعلاً في الدرج.','warning');
+ if(!session)return vaultFire('ما فيش يوم مفتوح','ابدأ بمبلغ الخزنة وسجل السحب الأول.','info');
+ if($('vault-counted')?.value==='')return vaultFire('عدّ الدرج الأول','اكتب المبلغ اللي عديته فعلاً في الدرج.','warning');
  const t=totals(session),counted=money($('vault-counted').value),diff=Math.round((counted-t.expected)*100)/100;
- const result=await Swal.fire({
+ const result=await vaultFire({
   title:'تأكيد مراجعة المدير',
-  html:`<div style="direction:rtl;text-align:right;line-height:1.9">بداية الخزنة: <b>${fmt(session.openingAmount)}</b><br>إجمالي السحب: <b>${fmt(t.withdrawn)}</b><br>المفروض يفضل: <b>${fmt(t.expected)}</b><br>اللي اتعد في الدرج: <b>${fmt(counted)}</b><br>الفرق: <b>${diff>0?'+':''}${fmt(diff)} ${currencyNames[currency()]}</b><br><br>بعد التأكيد اليوم هيتقفل والسحب يبقى نهائي.</div>`,
+  html:`<div class="vault-review-confirm"><div><span>بداية الخزنة</span><b>${fmt(session.openingAmount)}</b></div><div><span>إجمالي السحب</span><b>${fmt(t.withdrawn)}</b></div><div><span>المفروض يفضل</span><b>${fmt(t.expected)}</b></div><div><span>اللي اتعد في الدرج</span><b>${fmt(counted)}</b></div><div><span>الفرق</span><b>${diff>0?'+':''}${fmt(diff)} ${currencyNames[currency()]}</b></div><p>بعد التأكيد اليوم هيتقفل والسحب يبقى نهائي.</p></div>`,
   icon:Math.abs(diff)<.01?'success':'warning',showCancelButton:true,confirmButtonText:'اعتماد المراجعة وقفل اليوم',cancelButtonText:'لسه هراجع'
  });
  if(!result.isConfirmed)return;
@@ -414,11 +444,11 @@ async function reviewSession(){
  session.review={countedAmount:counted,expectedRemaining:t.expected,difference:diff,reviewedAt:now,reviewer:S.getItem('userName')||'المدير'};
  session.withdrawals.forEach(w=>{if(!w.deletedAt){w.status='reviewed';w.updatedAt=now;w.revision++;w.syncState='pending'}});
  touch(session);draft=null;persist('vault-review');renderVault();window.playSound?.('save');
- Swal.fire('تمت المراجعة ✅',Math.abs(diff)<.01?'الدرج مطابق للمتبقي المتوقع.':`الفرق المسجل ${diff>0?'+':''}${fmt(diff)} ${currencyNames[currency()]}.`,'success');
+ vaultFire('تمت المراجعة ✅',Math.abs(diff)<.01?'الدرج مطابق للمتبقي المتوقع.':`الفرق المسجل ${diff>0?'+':''}${fmt(diff)} ${currencyNames[currency()]}.`,'success');
 }
 async function startNextDay(){
- if(!isManager())return Swal.fire('صلاحية مدير','بدء يوم جديد للمدير بس.','warning');
- if(currentSession(false))return Swal.fire('اليوم لسه مفتوح','راجع اليوم الحالي واقفله الأول.','info');
+ if(!isManager())return vaultFire('صلاحية مدير','بدء يوم جديد للمدير بس.','warning');
+ if(currentSession(false))return vaultFire('اليوم لسه مفتوح','راجع اليوم الحالي واقفله الأول.','info');
  const reviewed=latestReviewed();
  const session=currentSession(true);
  session.openingAmount=reviewed?.review?.countedAmount||0;
@@ -508,7 +538,7 @@ function inject(){
  }
  const gen=$('tab-general');
  if(gen&&!$('vault-settings-card')){
-  gen.insertAdjacentHTML('beforeend',`<details id="vault-settings-card" class="neu-card settings-accordion" open><summary class="neu-card-title"><span class="title-wrap"><i class="fas fa-vault"></i><span>سحب من الخزنة</span></span><i class="fas fa-chevron-down accordion-arrow"></i></summary><div class="accordion-content"><label class="vault-setting-row" for="vault-show-remaining-all"><span>☑ إظهار المتبقي المتوقع للكل</span><input type="checkbox" id="vault-show-remaining-all"></label><p>من غير الصح، المتبقي يظهر للمدير بس. المزامنة السحابية لسه مش مفعّلة، والبيانات محلية على الجهاز ده.</p></div></details>`);
+  gen.insertAdjacentHTML('beforeend',`<details id="vault-settings-card" class="neu-card settings-accordion" open><summary class="neu-card-title"><span class="title-wrap"><i class="fas fa-vault"></i><span>سحب من الخزنة</span></span><i class="fas fa-chevron-down accordion-arrow"></i></summary><div class="accordion-content"><label class="vault-setting-row" for="vault-show-remaining-all"><span>☑ إظهار المتبقي المتوقع للكل</span><input type="checkbox" id="vault-show-remaining-all"></label><p>من غير الصح، المتبقي يظهر للمدير بس ومش بيتبعت للكاشير في المزامنة. إعدادات المزامنة السحابية في تبويب البيانات.</p></div></details>`);
  }
  const card=$('vault-card');
  if(card&&!card.dataset.ready){
@@ -538,7 +568,7 @@ function inject(){
  }
  $('vault-entry-btn')?.addEventListener('click',()=>window.handleBottomNav?.('vault',null));
  $('vault-show-remaining-all')?.addEventListener('change',e=>{
-  if(!isManager()){e.target.checked=vault.settings.showRemainingToAll;Swal.fire('صلاحية مدير','إظهار المتبقي للكل قرار المدير بس.','warning');return}
+  if(!isManager()){e.target.checked=vault.settings.showRemainingToAll;vaultFire('صلاحية مدير','إظهار المتبقي للكل قرار المدير بس.','warning');return}
   vault.settings.showRemainingToAll=e.target.checked;persist('vault-settings');renderVault();
  });
  // لو اتبدل وضع الكاشير/المدير والشاشة مفتوحة، حدّث إخفاء المتبقي فوراً.
@@ -557,11 +587,55 @@ function mergeVault(imported){
  // إعداد إظهار المتبقي لا يتغير من دمج نسخة؛ قرار المدير على الجهاز الحالي.
  persist('vault-import-merge');draft=null;renderVault();
 }
+
+function newer(a,b){return (Number(a?.revision)||0)>(Number(b?.revision)||0)||((Number(a?.revision)||0)===(Number(b?.revision)||0)&&String(a?.updatedAt||'')>String(b?.updatedAt||''))}
+function mergeRemote(remoteSessions,options={}){
+ const before=JSON.stringify(vault);
+ const incoming=cleanVault({sessions:remoteSessions,settings:vault.settings,sync:vault.sync});
+ const byId=new Map(vault.sessions.map(s=>[s.id,s]));
+ incoming.sessions.forEach(remote=>{
+  const local=byId.get(remote.id);
+  if(!local){byId.set(remote.id,remote);return}
+  const merged={...local};
+  if(newer(remote,local)){
+   const keepOpening=remote.openingKnown===false&&local.openingKnown!==false;
+   Object.assign(merged,remote,{withdrawals:local.withdrawals});
+   if(keepOpening){merged.openingAmount=local.openingAmount;merged.openingKnown=true;if(local.review)merged.review=local.review}
+  }
+  const wById=new Map((local.withdrawals||[]).map(w=>[w.id,w]));
+  (remote.withdrawals||[]).forEach(rw=>{
+   const lw=wById.get(rw.id);
+   if(!lw||newer(rw,lw))wById.set(rw.id,rw);
+  });
+  merged.withdrawals=[...wById.values()];
+  merged.syncState=merged.syncState==='pending'||merged.withdrawals.some(w=>w.syncState==='pending')?'pending':'synced';
+  byId.set(remote.id,merged);
+ });
+ vault.sessions=[...byId.values()].slice(-1000);
+ if(options.role==='cashier')vault.settings.showRemainingToAll=options.showRemainingToAll===true;
+ vault=cleanVault(vault);
+ if(JSON.stringify(vault)===before)return;
+ S.setItem('vaultWithdrawalsV1',JSON.stringify(vault));
+ window.scheduleLocalAutoBackup?.('vault-remote-merge');
+ document.dispatchEvent(new CustomEvent('cash-vault-changed',{detail:{reason:'vault-remote-merge'}}));
+ renderVault();
+}
+function markSynced(sessionId,sessionRevision,withdrawalRevisions=[]){
+ const session=vault.sessions.find(s=>s.id===sessionId);if(!session)return;
+ if(session.revision===sessionRevision)session.syncState='synced';
+ const map=new Map(withdrawalRevisions);
+ session.withdrawals.forEach(w=>{if(map.get(w.id)===w.revision)w.syncState='synced'});
+ vault=cleanVault(vault);
+ S.setItem('vaultWithdrawalsV1',JSON.stringify(vault));
+ renderVault();
+}
 window.CashVault={
  render:renderVault,
  totals:()=>totals(currentSession(false)),
  data:()=>cleanVault(vault),
  movements,
+ mergeRemote,
+ markSynced,
  action:movementAction,
  whatsappMessage:movementId=>whatsappMessage(findContext(movementId)),
  backupExtra:()=>({vaultWithdrawals:cleanVault(vault)}),

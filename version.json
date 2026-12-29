@@ -2,15 +2,17 @@
   "appName": "حاسبة النقدية الذكية Pro",
   "shortName": "حاسبة النقدية",
   "appId": "com.cashcalc.smartpro",
-  "version": "6.6.2",
-  "versionCode": 662,
+  "version": "6.7.0",
+  "versionCode": 670,
   "releaseDate": "2026-12-29",
-  "releaseType": "V6.6.2",
+  "releaseType": "V6.7.0",
   "developer": "عمرو إيهاب",
   "description": "حاسبة نقدية خفيفة مع سجل يومي وإيصال حراري وتقرير واتساب، وتشتغل أوفلاين.",
   "latestChanges": [
-    "حركات سحب الخزنة ومراجعة المدير في السجل بقى ليها طباعة وعرض وواتساب مفصل بفواصل وتعديل وحذف حسب الصلاحية.",
-    "فلوس على جنب بقت عناصر متعددة: إضافة وتعديل وحذف وتثبيت واحدة فوق."
+    "مزامنة سحابية اختيارية لسحب الخزنة بين الموبايلات عبر Firebase Spark المجاني بلا بطاقة، بعد ربط حساب المدير مرة واحدة.",
+    "الشغل يفضل أوفلاين أولاً، والحركات المستنية تتزامن عند رجوع النت من غير مسح البيانات المحلية.",
+    "صلاحيات مدير وكاشير في السحابة: مبلغ البداية والمتبقي والمراجعة للمدير بس إلا لو فعّل إظهار المتبقي للكل.",
+    "تصميم نوافذ سحب الخزنة بقى مضغوط ومتناسق في الفاتح والداكن."
   ],
   "compatibility": {
     "platforms": [
@@ -18,7 +20,7 @@
       "iOS (Safari WebApp)",
       "Desktop (Chrome / Edge / Windows PWA)"
     ],
-    "offlineSupport": "100% Offline with Service Worker v6.6.2",
+    "offlineSupport": "100% Offline with Service Worker v6.7.0",
     "storageEngine": "IndexedDB + Persistent Storage Engine"
   }
 }

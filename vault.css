@@ -75,3 +75,78 @@ body.vault-open .container{display:none!important}
 .vault-history-amount{color:#dc2626!important}
 .vault-history-status{flex-basis:100%;font-weight:900;color:var(--text-muted)}
 .vault-history-actions{grid-template-columns:repeat(5,44px)!important}.vault-history-actions .vault-whatsapp-btn{color:#16a34a!important}.vault-history-actions .vault-delete-btn{color:#dc2626!important}.vault-history-actions button:disabled{opacity:.38;cursor:not-allowed}
+
+/* نوافذ سحب الخزنة: تصميم موحّد ومضغوط للموبايل، بدل شكل SweetAlert الافتراضي الضخم. */
+.swal2-container.vault-dialog-container{padding:12px!important}
+.swal2-popup.vault-dialog{
+ width:min(92vw,420px)!important;max-width:420px!important;max-height:calc(100dvh - 24px)!important;
+ box-sizing:border-box!important;padding:20px 18px 18px!important;overflow-y:auto!important;
+ border:1.5px solid var(--border-color)!important;border-radius:20px!important;
+ background:var(--card-background)!important;color:var(--text-color)!important;
+ box-shadow:0 18px 48px rgba(15,23,42,.22)!important;font-family:inherit!important;
+}
+.swal2-popup.vault-dialog .swal2-icon{width:64px!important;height:64px!important;margin:0 auto 10px!important;border-width:3px!important;font-size:12.8px!important}
+.swal2-popup.vault-dialog .swal2-icon-content{font-size:2.35em!important}
+.swal2-popup.vault-dialog .vault-dialog-title{
+ margin:0 0 10px!important;padding:0!important;color:#5b21b6!important;
+ font-size:clamp(1.08rem,5vw,1.32rem)!important;font-weight:900!important;line-height:1.35!important;
+ white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-html{
+ margin:0!important;padding:0!important;color:var(--text-color)!important;
+ font-size:.98rem!important;font-weight:650!important;line-height:1.65!important;overflow-wrap:anywhere!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-label{
+ display:block!important;margin:2px 0 8px!important;color:var(--text-color)!important;
+ font-size:1rem!important;font-weight:900!important;line-height:1.45!important;text-align:center!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-input{
+ width:100%!important;height:54px!important;min-height:54px!important;box-sizing:border-box!important;
+ margin:0!important;padding:10px 14px!important;border:1.5px solid var(--border-color)!important;border-radius:14px!important;
+ background:var(--input-bg)!important;color:var(--text-color)!important;box-shadow:none!important;
+ font-size:1.16rem!important;font-weight:900!important;text-align:center!important;outline:none!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-input:focus{
+ border-color:#7c3aed!important;box-shadow:0 0 0 3px rgba(124,58,237,.18)!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-validation{
+ margin:12px 0 0!important;padding:9px 11px!important;border-radius:12px!important;
+ font-size:.92rem!important;font-weight:800!important;line-height:1.5!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-actions{
+ display:flex!important;flex-wrap:nowrap!important;gap:10px!important;width:100%!important;
+ margin:18px 0 0!important;padding:0!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-actions button{
+ flex:1 1 0!important;min-width:0!important;min-height:52px!important;margin:0!important;
+ padding:10px 12px!important;border-radius:14px!important;font-size:1rem!important;font-weight:900!important;
+ line-height:1.35!important;white-space:normal!important;box-shadow:none!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-confirm{
+ border:0!important;background:linear-gradient(135deg,#7c3aed,#6d28d9)!important;color:#fff!important;
+}
+.swal2-popup.vault-dialog .vault-dialog-cancel{
+ border:1.5px solid var(--border-color)!important;background:var(--input-bg)!important;color:var(--text-color)!important;
+}
+.vault-detail{direction:rtl;text-align:right}
+.vault-detail-section{padding:11px 12px;margin-top:9px;border:1.5px solid var(--border-color);border-radius:14px;background:var(--input-bg)}
+.vault-detail-section:first-child{margin-top:0}
+.vault-detail-section h3{margin:0 0 6px;color:#5b21b6;font-size:1.02rem;line-height:1.4}
+.vault-detail-line{padding:2px 0;line-height:1.65;overflow-wrap:anywhere}
+.vault-review-confirm{direction:rtl;text-align:right;padding:12px 14px;border:1.5px solid var(--border-color);border-radius:14px;background:var(--input-bg)}
+.vault-review-confirm>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:5px 0;line-height:1.5}
+.vault-review-confirm>div+div{border-top:1px solid var(--border-color)}
+.vault-review-confirm b{white-space:nowrap}
+.vault-review-confirm p{margin:10px 0 0;color:var(--text-muted);font-weight:800;line-height:1.6;text-align:center}
+:root[data-theme="dark"] .swal2-popup.vault-dialog{box-shadow:0 18px 48px rgba(0,0,0,.55)!important}
+:root[data-theme="dark"] .swal2-popup.vault-dialog .vault-dialog-title,
+:root[data-theme="dark"] .vault-detail-section h3{color:#ddd6fe!important}
+:root[data-theme="dark"] .swal2-popup.vault-dialog .vault-dialog-input:focus{
+ border-color:#a78bfa!important;box-shadow:0 0 0 3px rgba(167,139,250,.22)!important;
+}
+@media(max-width:360px){
+ .swal2-popup.vault-dialog{padding:17px 14px 15px!important;border-radius:18px!important}
+ .swal2-popup.vault-dialog .vault-dialog-title{font-size:1rem!important}
+ .swal2-popup.vault-dialog .vault-dialog-actions{gap:8px!important}
+ .swal2-popup.vault-dialog .vault-dialog-actions button{padding-inline:8px!important;font-size:.95rem!important}
+}

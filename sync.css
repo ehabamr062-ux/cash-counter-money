@@ -1,0 +1,8 @@
+/* Cloud sync settings — mobile first, light/dark via app variables */
+.cloud-sync label{display:block;margin:12px 0;font-weight:800;color:var(--text-color)}
+.cloud-sync .adv-field{box-sizing:border-box;background:var(--input-bg);color:var(--text-color);border:1.5px solid var(--border-color);border-radius:12px;padding:12px}
+.cloud-sync .adv-field:focus{outline:2px solid var(--primary-color);outline-offset:1px}
+.cloud-sync p{overflow-wrap:anywhere}
+.cloud-sync code{display:block;direction:ltr;text-align:left;overflow-wrap:anywhere;background:var(--input-bg);border:1px solid var(--border-color);border-radius:10px;padding:10px;margin-top:6px;font-size:.82em}
+#cloud-manager-box{margin-top:16px;padding-top:8px;border-top:1px solid var(--border-color)}
+@media(max-width:380px){.cloud-sync .adv-grid{grid-template-columns:1fr}}

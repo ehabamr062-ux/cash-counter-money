@@ -1,0 +1,23 @@
+const assert=require('assert');
+const fs=require('fs');
+// sync.js touches crypto at load only inside uid; browser guards keep Node load safe.
+global.crypto=require('crypto').webcrypto;
+const {encodeFields,decodeFields}=require('../sync.js');
+const encoded=encodeFields({name:'عمرو',amount:123.45,count:3,active:true,deletedAt:null});
+assert.deepStrictEqual(decodeFields(encoded),{name:'عمرو',amount:123.45,count:3,active:true,deletedAt:null});
+const rules=fs.readFileSync('firestore.rules','utf8');
+assert.match(rules,/match \/private\/\{privateId\}/);
+assert.match(rules,/allow get, list: if isManager\(shopId\)/);
+assert.match(rules,/resource\.data\.createdBy == request\.auth\.uid/);
+assert.match(rules,/vaultSessions\/\$\(sessionId\)\)\.data\.status == 'open'/);
+assert.match(rules,/allow read, write: if false/);
+const sync=fs.readFileSync('sync.js','utf8');
+assert.doesNotMatch(sync,/localStorage\.clear|removeItem\('vaultWithdrawalsV1'\)/);
+assert.match(sync,/private\/manager/);
+assert.match(sync,/navigator\.onLine/);
+assert.match(sync,/setInterval/);
+const vault=fs.readFileSync('vault.js','utf8');
+assert.match(vault,/mergeRemote/);
+assert.match(vault,/openingKnown/);
+assert.match(vault,/deletedAt/);
+console.log('cloud sync tests passed');
