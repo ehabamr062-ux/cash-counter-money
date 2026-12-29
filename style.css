@@ -6106,3 +6106,14 @@ html,body{max-width:100%;overflow-x:hidden}
 .receipt-paper-wrapper{max-width:100%!important;box-sizing:border-box!important;overflow-wrap:anywhere!important}
 @media(max-width:430px){#history-list>li{grid-template-columns:minmax(0,1fr)!important}#history-list .history-actions{grid-column:1!important;grid-row:auto!important;grid-template-columns:repeat(5,44px)!important;justify-content:start!important}.stats-chart-wrap{height:220px}}
 @media print{body>*{display:none!important}.receipt-paper-wrapper{display:block!important}}
+
+/* Scroll fix 6.4.1: every phone screen scrolls vertically; bottom nav stays fixed */
+html{height:auto!important;overflow-y:auto!important;overflow-x:clip!important;touch-action:pan-y!important;scroll-behavior:auto!important}
+body{height:auto!important;min-height:100dvh!important;overflow-y:visible!important;overflow-x:clip!important;touch-action:pan-y!important;overscroll-behavior-y:auto!important;background-attachment:scroll!important;position:static!important}
+*{scroll-behavior:auto!important}
+.container,#calculator-card,#history-card,#math-calc-card,#stats-card,.phase2-card,.neu-card,.note-row{height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;perspective:none!important;backface-visibility:visible!important;content-visibility:visible!important;contain:none!important;touch-action:pan-y!important}
+#history-list,#history-list li,.settings-accordion{content-visibility:visible!important;contain:none!important;touch-action:pan-y!important}
+.bottom-nav{position:fixed!important;bottom:0!important;left:0!important;right:0!important;width:100%!important;height:auto!important;min-height:72px!important;transform:none!important;perspective:none!important;z-index:1000!important}
+#settings-modal .settings-scroll{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;min-height:0!important;flex:1 1 auto!important}
+.pin-overlay:not(.show),#quick-numpad-overlay[style*="display: none"],#backup-modal-overlay[style*="display: none"],#new-features-announcement[style*="display: none"],#settings-modal[style*="display: none"]{pointer-events:none!important}
+body.swal2-shown{overflow-y:auto!important;height:auto!important}
