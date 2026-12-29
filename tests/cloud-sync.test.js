@@ -15,7 +15,7 @@ const sync=fs.readFileSync('sync.js','utf8');
 assert.doesNotMatch(sync,/localStorage\.clear|removeItem\('vaultWithdrawalsV1'\)/);
 assert.match(sync,/private\/manager/);
 assert.match(sync,/navigator\.onLine/);
-assert.match(sync,/setInterval/);
+assert.match(sync,/pollLoop/);
 const vault=fs.readFileSync('vault.js','utf8');
 assert.match(vault,/mergeRemote/);
 assert.match(vault,/openingKnown/);
@@ -83,7 +83,29 @@ console.log('offline precache has no missing webfont files');
   assert.match(style,/#settings-menu \.account-field-wrap>input\.account-field-input\{[\s\S]*?border:0!important/);
   assert.match(style,/#settings-menu \.account-field-wrap>i\{[\s\S]*?position:static!important/);
   const index=fs.readFileSync('index.html','utf8');
-  assert.match(index,/qr\.js\?v=6\.8\.0/);
+  assert.match(index,/qr\.js\?v=6\.8\.2/);
   assert.match(appSw,/\.\/qr\.js/);
   console.log('code-only sync + QR + settings fields tests passed');
 })().catch(error => { console.error(error); process.exit(1); });
+
+
+// 6.8.2 — sections start at top; sync is immediate and coalesced.
+{
+  const index2=fs.readFileSync('index.html','utf8');
+  const style2=fs.readFileSync('style.css','utf8');
+  const script2=fs.readFileSync('script.js','utf8');
+  assert.match(index2,/container main-container/);
+  assert.match(index2,/container math-container/);
+  assert.match(style2,/body\.section-open \.main-container\{display:none!important\}/);
+  assert.match(style2,/body:not\(\.math-open\) \.math-container\{display:none!important\}/);
+  assert.match(script2,/cash-section-opened/);
+  assert.match(sync,/queuedSyncReason/);
+  assert.match(sync,/Promise\.all\(\[\s*getDoc/);
+  assert.match(sync,/cash-section-opened/);
+  assert.match(sync,/pageshow/);
+  assert.match(sync,/LAST_SYNC_KEY/);
+  assert.match(sync,/relevant \? 5000 : 20000/);
+  assert.doesNotMatch(sync,/setTimeout\(\(\) => syncNow\('start'\), 1200\)/);
+  assert.doesNotMatch(sync,/syncNow\('poll'\).*60000/);
+  console.log('top-gap + fast sync tests passed');
+}

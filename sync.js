@@ -15,6 +15,8 @@ const $ = id => document.getElementById(id);
 const CONFIG_KEY = 'cashCloudSyncConfigV1';
 const SESSION_KEY = 'cashCloudSyncSessionV1';
 const ROLE_KEY = 'cashCloudSyncRoleV1';
+const LAST_SYNC_KEY = 'cashCloudSyncLastAtV1';
+const SETTINGS_DIRTY_KEY = 'cashCloudSyncSettingsDirtyV1';
 const PUSH_TOKEN_KEY = 'cashPushTokenV1';
 const PUSH_ENABLED_KEY = 'cashPushEnabledV1';
 const PUSH_DEVICE_KEY = 'cashPushDeviceIdV1';
@@ -93,8 +95,13 @@ let config = {
 };
 let session = parse(SESSION_KEY, null);
 let remoteRole = S?.getItem(ROLE_KEY) || '';
-let status = {state:'setup', text:'المزامنة بالكود بس. المدير يعمل محل ويطلع كود، والكاشير يدخل الكود أو يمسح QR.', lastSyncAt:null, pending:0};
+let status = {state:'setup', text:'المزامنة بالكود بس. المدير يعمل محل ويطلع كود، والكاشير يدخل الكود أو يمسح QR.', lastSyncAt:S?.getItem(LAST_SYNC_KEY) || null, pending:0};
 let syncing = false;
+let queuedSyncReason = '';
+let queuedSyncAt = 0;
+let syncStartedAt = 0;
+let lastSyncFinishedAt = 0;
+let pollTimer = null;
 let debounceTimer = null;
 let pushStatusText = '';
 let messagingContextPromise = null;
@@ -124,8 +131,10 @@ function statusText() {
   const p = pendingCount();
   if (!session) return 'الدخول بالكود بس، من غير إيميل أو كلمة سر. المدير يعمل محل ويطلع كود، والكاشير يدخل الكود أو يمسح QR.';
   if (!configured()) return 'الجهاز مربوط، ولسه محتاج كود محل. المدير يعمل محل جديد، والكاشير يدخل الكود اللي المدير يبعته له.';
-  if (!navigator.onLine) return `أوفلاين — الشغل محفوظ على الجهاز${p ? `، وفيه ${p} حركة مستنية المزامنة` : ''}.`;
-  return status.text + (p ? ` (${p} مستنية)` : '');
+  const last = status.lastSyncAt ? ` آخر مزامنة ${new Date(status.lastSyncAt).toLocaleTimeString('ar-EG')}.` : '';
+  if (!navigator.onLine) return `أوفلاين — الشغل محفوظ على الجهاز${p ? `، وفيه ${p} حركة مستنية المزامنة` : ''}.${last}`;
+  if (status.state === 'ok') return status.text + (p ? ` (${p} مستنية)` : '');
+  return status.text + last + (p ? ` (${p} مستنية)` : '');
 }
 
 /* ---------- Firestore REST value codec ---------- */
@@ -446,84 +455,121 @@ function remoteToLocalSession(publicDoc, withdrawals, privateDoc, shop) {
 }
 
 async function pull() {
-  const shop = await getDoc(`shops/${config.shopId}`);
+  // طلبات متوازية بدل انتظار كل طلب لوحده؛ ده أكبر سبب لبطء Refresh.
+  const [shop, member] = await Promise.all([
+    getDoc(`shops/${config.shopId}`),
+    getDoc(`shops/${config.shopId}/members/${session.uid}`)
+  ]);
   if (!shop) throw new Error('المحل ده مش موجود لسه. المدير يعمل «إنشاء محل وكود» الأول.');
-  const member = await getDoc(`shops/${config.shopId}/members/${session.uid}`);
   if (!member || member.active === false) throw new Error('الجهاز ده مش مربوط بالمحل أو المدير واقفه. ادخل بكود المحل من تاني أو كلّم المدير.');
   remoteRole = member.role === 'manager' ? 'manager' : 'cashier';
   S?.setItem(ROLE_KEY, remoteRole);
   if (shop.name) config.shopName = shop.name;
   saveConfig();
   const sessionDocs = await listDocs(`shops/${config.shopId}/vaultSessions`);
-  const remoteSessions = [];
-  for (const sd of sessionDocs) {
-    const withdrawals = await listDocs(`shops/${config.shopId}/vaultSessions/${sd.id}/withdrawals`);
-    const privateDoc = remoteRole === 'manager' ? await getDoc(`shops/${config.shopId}/vaultSessions/${sd.id}/private/manager`) : null;
-    remoteSessions.push(remoteToLocalSession(sd, withdrawals, privateDoc, shop));
-  }
+  const remoteSessions = await Promise.all(sessionDocs.map(async sd => {
+    const [withdrawals, privateDoc] = await Promise.all([
+      listDocs(`shops/${config.shopId}/vaultSessions/${sd.id}/withdrawals`),
+      remoteRole === 'manager'
+        ? getDoc(`shops/${config.shopId}/vaultSessions/${sd.id}/private/manager`)
+        : Promise.resolve(null)
+    ]);
+    return remoteToLocalSession(sd, withdrawals, privateDoc, shop);
+  }));
   window.CashVault?.mergeRemote?.(remoteSessions, {showRemainingToAll:!!shop.showRemainingToAll, role:remoteRole});
   return shop;
 }
 
 async function push() {
   const data = window.CashVault?.data?.();
-  if (!data) return;
+  if (!data) return 0;
   const isManager = remoteRole === 'manager';
+  let pushed = 0;
+  const jobs = [];
   if (isManager) {
-    await patchDoc(`shops/${config.shopId}`, {showRemainingToAll:!!data.settings.showRemainingToAll, updatedAt:nowIso()});
+    jobs.push(patchDoc(`shops/${config.shopId}`, {showRemainingToAll:!!data.settings.showRemainingToAll, updatedAt:nowIso()})
+      .then(() => { pushed++; S?.removeItem(SETTINGS_DIRTY_KEY); }));
   }
   for (const s of data.sessions) {
     const base = `shops/${config.shopId}/vaultSessions/${s.id}`;
     const sessionPending = s.syncState === 'pending';
     const pendingWithdrawals = s.withdrawals.filter(w => w.syncState === 'pending' && (isManager || w.createdBy === session.uid || !w.createdBy));
     if (!sessionPending && !pendingWithdrawals.length) continue;
-    if (isManager || !s.createdBy || s.createdBy === session.uid) {
-      const pub = {profileId:s.profileId, profileName:s.profileName || '', currency:s.currency, date:s.date,
-        status:isManager ? s.status : 'open', createdAt:s.createdAt, updatedAt:s.updatedAt, revision:s.revision,
-        deviceId:s.deviceId || '', createdBy:s.createdBy || session.uid, updatedBy:session.uid};
-      const deletes = [];
-      if (isManager && data.settings.showRemainingToAll) pub.openingAmount = s.openingAmount;
-      else if (isManager) deletes.push('openingAmount');
-      await patchDoc(base, pub, deletes);
-    }
-    if (isManager && sessionPending) {
-      await patchDoc(`${base}/private/manager`, {openingAmount:s.openingAmount, reviewJson:s.review ? JSON.stringify(s.review) : '', revision:s.revision, updatedAt:s.updatedAt, updatedBy:session.uid});
-    }
-    for (const w of pendingWithdrawals) {
-      await patchDoc(`${base}/withdrawals/${w.id}`, {
+    jobs.push((async () => {
+      // مستند اليوم الأول (قواعد الكاشير بتراجعه)، وبعدها الخاص والسحبات معاً.
+      if (isManager || !s.createdBy || s.createdBy === session.uid) {
+        const pub = {profileId:s.profileId, profileName:s.profileName || '', currency:s.currency, date:s.date,
+          status:isManager ? s.status : 'open', createdAt:s.createdAt, updatedAt:s.updatedAt, revision:s.revision,
+          deviceId:s.deviceId || '', createdBy:s.createdBy || session.uid, updatedBy:session.uid};
+        const deletes = [];
+        if (isManager && data.settings.showRemainingToAll) pub.openingAmount = s.openingAmount;
+        else if (isManager) deletes.push('openingAmount');
+        await patchDoc(base, pub, deletes); pushed++;
+      }
+      const writes = [];
+      if (isManager && sessionPending) {
+        writes.push(patchDoc(`${base}/private/manager`, {openingAmount:s.openingAmount, reviewJson:s.review ? JSON.stringify(s.review) : '', revision:s.revision, updatedAt:s.updatedAt, updatedBy:session.uid}));
+      }
+      pendingWithdrawals.forEach(w => writes.push(patchDoc(`${base}/withdrawals/${w.id}`, {
         person:w.person, reason:w.reason || '', mode:w.mode, directAmount:w.directAmount,
         countsJson:JSON.stringify(w.counts || {}), amount:w.amount,
         status:isManager ? w.status : 'pending', createdAt:w.createdAt, updatedAt:w.updatedAt,
         revision:w.revision, deviceId:w.deviceId || '', createdBy:w.createdBy || session.uid,
         updatedBy:session.uid, deletedAt:w.deletedAt || null
-      });
-    }
-    window.CashVault?.markSynced?.(s.id, s.revision, pendingWithdrawals.map(w => [w.id, w.revision]));
+      })));
+      await Promise.all(writes);
+      pushed += writes.length;
+      window.CashVault?.markSynced?.(s.id, s.revision, pendingWithdrawals.map(w => [w.id, w.revision]));
+    })());
   }
+  await Promise.all(jobs);
+  return pushed;
 }
-
 async function syncNow(reason = 'manual') {
-  if (syncing) return;
+  if (syncing) {
+    // ما نضيّعش طلب فتح القسم/الرجوع/Refresh لو مزامنة شغالة؛
+    // بنجمعه في إعادة واحدة بس بعدها، من غير تكرار طلبات.
+    if (reason !== 'poll') { queuedSyncReason = reason; queuedSyncAt = Date.now(); }
+    return;
+  }
+  if (reason === 'poll' && Date.now() - lastSyncFinishedAt < 4000) return;
   readForm(false);
   if (!configured()) { setStatus('setup', 'المدير يعمل محل ويطلع كود، والكاشير يدخل الكود أو يمسح QR.'); return; }
   if (!session) { setStatus('setup', 'ادخل بكود المحل الأول.'); return; }
   if (!navigator.onLine) { setStatus('offline', statusText()); return; }
-  syncing = true; setStatus('syncing', 'بنزامن سحب الخزنة…');
+  syncing = true; syncStartedAt = Date.now(); setStatus('syncing', 'بنزامن سحب الخزنة…');
   try {
     await pull();
-    await push();
-    await pull();
-    await savePushTokenToCloud().catch(() => {});
+    const mustPush = pendingCount() > 0
+      || S?.getItem(SETTINGS_DIRTY_KEY) === '1'
+      || ['manual','change','start','online','shop-created','joined'].includes(reason);
+    const pushed = mustPush ? await push() : 0;
+    // سحب تاني بس لو فعلاً رفعنا حاجة، عشان نلقط أي تغيير وصل في نفس اللحظة.
+    if (pushed) await pull();
+    savePushTokenToCloud().catch(() => {});
     status.lastSyncAt = nowIso();
+    S?.setItem(LAST_SYNC_KEY, status.lastSyncAt);
     setStatus('ok', `المزامنة شغالة ✅ آخر مزامنة ${new Date(status.lastSyncAt).toLocaleTimeString('ar-EG')}`);
   } catch (e) {
     setStatus('error', e.message || 'المزامنة ما كملتش. الشغل محفوظ محلياً وهيتحاول تاني.');
     if (reason === 'manual' || reason === 'shop-created') toast(status.text, 'warning');
-  } finally { syncing = false; renderStatus(); }
+  } finally {
+    syncing = false;
+    lastSyncFinishedAt = Date.now();
+    renderStatus();
+    if (queuedSyncReason) {
+      const next = queuedSyncReason;
+      const queuedAt = queuedSyncAt;
+      queuedSyncReason = ''; queuedSyncAt = 0;
+      // visibility+focus+pageshow بييجوا مع بعض عند الرجوع؛ دول طلب واحد
+      // مش تلاتة، فما نعيدش المزامنة اللي لسه مخلصة لنفس اللحظة.
+      if (next === 'manual' || queuedAt - syncStartedAt >= 1500) syncNow(next);
+    }
+  }
 }
 function scheduleSync() {
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => syncNow('change'), 1500);
+  debounceTimer = setTimeout(() => syncNow('change'), 250);
 }
 function toast(text, icon = 'success') {
   window.Swal?.fire({icon, title:text, toast:true, position:'top-end', showConfirmButton:false, timer:3200});
@@ -666,6 +712,10 @@ function renderStatus() {
     : 'لسه ما دخلتش محل بالكود.';
   const pending = $('cloud-pending-status');
   if (pending) pending.textContent = p ? `فيه ${p} حركة محلية مستنية المزامنة، ومحفوظة على الجهاز.` : 'ما فيش حركات مستنية المزامنة.';
+  const lastSync = $('cloud-last-sync');
+  if (lastSync) lastSync.textContent = status.lastSyncAt
+    ? `آخر مزامنة: ${new Date(status.lastSyncAt).toLocaleString('ar-EG')}`
+    : 'لسه ما حصلتش مزامنة ناجحة على الجهاز ده.';
   const managerBox = $('cloud-manager-box');
   if (managerBox) managerBox.hidden = remoteRole !== 'manager';
   const inviteBox = $('cloud-invite-code-box');
@@ -722,6 +772,7 @@ function inject() {
       <p id="cloud-qr-status"></p>
       <p id="cloud-account-status"></p>
       <p id="cloud-pending-status"></p>
+      <p id="cloud-last-sync"></p>
       <div class="cloud-warning">
         ⚠️ الكود زي مفتاح المحل: أي حد معاه كود الكاشير يقدر يدخل كاشير ويشوف السحبات ويسجل سحب باسمه، لكنه مش هيشوف مبلغ البداية والمتبقي إلا لو المدير فعّل إظهاره للكل.
         كود استرداد المدير أخطر: أي حد معاه يقدر يدخل مدير، فما تبعتوش لحد واحفظه بره الموبايل.
@@ -801,7 +852,7 @@ function inject() {
     session = null; remoteRole = ''; membersCache = [];
     config.shopId = ''; config.inviteCode = ''; config.inviteHash = '';
     config.recoveryCode = ''; config.recoveryHash = '';
-    saveSession(); saveConfig(); S?.removeItem(ROLE_KEY);
+    saveSession(); saveConfig(); S?.removeItem(ROLE_KEY); S?.removeItem(LAST_SYNC_KEY); S?.removeItem(SETTINGS_DIRTY_KEY); status.lastSyncAt = null;
     setStatus('setup', 'اتفصل الجهاز من المزامنة. بيانات الخزنة المحلية زي ما هي، والدخول تاني بالكود.');
     renderPush();
   });
@@ -812,8 +863,8 @@ function inject() {
   renderStatus();
   refreshPushToken().catch(() => {});
   if (configured() && session && navigator.onLine) {
-    setTimeout(() => syncNow('start'), 1200);
-    if (remoteRole === 'manager') setTimeout(() => refreshMembers().catch(() => {}), 1800);
+    syncNow('start');
+    if (remoteRole === 'manager') refreshMembers().catch(() => {});
   }
 }
 
@@ -821,11 +872,33 @@ if (typeof window !== 'undefined') {
   window.CashSync = {syncNow, statusText, role:() => remoteRole, uid:() => session?.uid || '', configured, firebaseConfigured, pendingCount, enablePush, disablePush, joinWithCode, createShop};
   document.addEventListener('DOMContentLoaded', () => setTimeout(inject, 0));
   if (document.readyState !== 'loading') setTimeout(inject, 0);
-  document.addEventListener('cash-vault-changed', e => { renderStatus(); if (e.detail?.reason !== 'vault-remote-merge') scheduleSync(); });
+  document.addEventListener('cash-vault-changed', e => {
+    renderStatus();
+    if (e.detail?.reason === 'vault-settings') S?.setItem(SETTINGS_DIRTY_KEY, '1');
+    if (e.detail?.reason !== 'vault-remote-merge') scheduleSync();
+  });
+  // تحديث فوري عند فتح الخزنة/السجل/الإعدادات، من غير انتظار دورة الفحص.
+  document.addEventListener('cash-section-opened', e => {
+    if (['vault','history','settings','profile'].includes(e.detail?.target)) syncNow('section-open');
+  });
   window.addEventListener('online', () => syncNow('online'));
   window.addEventListener('offline', () => setStatus('offline', statusText()));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow('visible'); });
-  setInterval(() => { if (!document.hidden) syncNow('poll'); }, 60000);
+  window.addEventListener('focus', () => syncNow('visible'));
+  window.addEventListener('pageshow', () => syncNow('visible'));
+  // شبه لحظي من غير استهلاك زيادة: فحص كل 5 ثواني وانت فاتح الخزنة أو
+  // الإعدادات، وكل 20 ثانية في باقي الأقسام، ووقوف كامل والتطبيق مخفي.
+  // (المستمع اللحظي الحقيقي محتاج مكتبة Firestore وحساب دخول مختلف عن
+  // حساب الجهاز الحالي بالكود، فمش هنكسر ربط الأجهزة الحالي عشان نفعّله.)
+  const pollLoop = () => {
+    const relevant = document.body.classList.contains('vault-open')
+      || $('settings-modal')?.style.display === 'flex';
+    pollTimer = setTimeout(() => {
+      if (!document.hidden) syncNow('poll');
+      pollLoop();
+    }, document.hidden ? 15000 : (relevant ? 5000 : 20000));
+  };
+  pollLoop();
 }
 if (typeof module !== 'undefined') module.exports = {encodeFields, decodeFields, encodeValue, decodeValue, DEFAULT_FIREBASE_CONFIG, DEFAULT_VAPID_PUBLIC_KEY, normalizeCode, formatCode, isShopCode, randomCode, codeHash, extractCodeFromQr};
 })();

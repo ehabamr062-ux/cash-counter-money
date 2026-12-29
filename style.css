@@ -6368,3 +6368,16 @@ body{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}
   box-sizing:border-box!important;
   white-space:normal!important;
 }
+
+
+/* 6.8.2 — Standalone sections start at the top.
+   The empty home container (with its large bottom padding for the tabs)
+   must not sit above aside/stats/math/vault as a blank gap. */
+body.section-open .main-container{display:none!important}
+body:not(.math-open) .math-container{display:none!important}
+#aside-money-card,#stats-card,#vault-card{
+  margin-top:calc(8px + env(safe-area-inset-top))!important;
+}
+#math-calc-card{margin-top:calc(8px + env(safe-area-inset-top))!important}
+#math-calc-card>div{padding-top:8px!important}
+#math-calc-card h2{margin-top:0!important}

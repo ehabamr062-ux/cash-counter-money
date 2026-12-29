@@ -1973,11 +1973,13 @@ const history = indexedHistory().filter(item => String(item.id) !== String(id));
 
         document.getElementById('settings-btn').addEventListener('click', () => {
             settingsModal.style.display = 'flex';
+            document.dispatchEvent(new CustomEvent('cash-section-opened',{detail:{target:'settings'}}));
         });
 
         // جعل شارة العملة قابلة للضغط لفتح الإعدادات مباشرة والتركيز على العملة
         document.getElementById('currency-status-badge').addEventListener('click', () => {
             settingsModal.style.display = 'flex';
+            document.dispatchEvent(new CustomEvent('cash-section-opened',{detail:{target:'settings'}}));
 
             // الانتقال لتبويب البيانات وتفعيل الزر الخاص به
             switchTab('data');
@@ -4059,7 +4061,18 @@ const history = indexedHistory();
             const historyCard = document.getElementById('history-card');
             const settingsModal = document.getElementById('settings-modal'); const statsCardEl=document.getElementById('stats-card'); if(statsCardEl)statsCardEl.hidden=true;
             const asideCardEl=document.getElementById('aside-money-card'); if(asideCardEl)asideCardEl.hidden=true;
-            const vaultCardEl=document.getElementById('vault-card'); if(vaultCardEl)vaultCardEl.hidden=true; document.body.classList.toggle('vault-open',target==='vault');
+            const vaultCardEl=document.getElementById('vault-card'); if(vaultCardEl)vaultCardEl.hidden=true;
+            // الأقسام المستقلة بره الحاوية الرئيسية؛ إخفاء الحاوية الفاضية يمنع
+            // حشوها السفلي الكبير من الظهور كفراغ فوق القسم. الإعدادات نافذة
+            // فوق القسم الحالي، فلا نلغي حالته حتى يرجع لها المستخدم كما هي.
+            if (['aside','stats','math','vault'].includes(target)) {
+                document.body.classList.add('section-open');
+                document.body.classList.toggle('math-open',target==='math');
+                document.body.classList.toggle('vault-open',target==='vault');
+            } else if (['home','history','digital'].includes(target)) {
+                document.body.classList.remove('section-open','math-open','vault-open');
+            }
+            document.dispatchEvent(new CustomEvent('cash-section-opened',{detail:{target}}));
 
             // إعادة تعيين العرض الافتراضي (إظهار الكل مؤقتاً)
             calcCard.style.display = 'block';
@@ -4069,14 +4082,14 @@ const history = indexedHistory();
                 case 'home':
                     settingsModal.style.display = 'none';
                     document.getElementById('math-calc-card').style.display = 'none';
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'auto' });
                     break;
                 case 'history':
                     calcCard.style.display = 'none';
                     historyCard.style.display = 'block';
                     settingsModal.style.display = 'none';
                     document.getElementById('math-calc-card').style.display = 'none';
-                    historyCard.scrollIntoView({behavior:'smooth',block:'start'});
+                    window.scrollTo({top:0,behavior:'auto'});
                     break;
                 case 'math':
                     calcCard.style.display = 'none';
@@ -4084,7 +4097,7 @@ const history = indexedHistory();
                     settingsModal.style.display = 'none';
                     document.getElementById('math-calc-card').style.display = 'block';
                     updateMathHistoryUI();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'auto' });
                     break;
                 case 'digital':
                     historyCard.style.display = 'none';
@@ -4105,7 +4118,7 @@ const history = indexedHistory();
                 case 'stats':
                     calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
                     document.getElementById('math-calc-card').style.display='none';
-                    if(statsCardEl){statsCardEl.hidden=false;statsCardEl.scrollIntoView({behavior:'smooth',block:'start'});}
+                    if(statsCardEl){statsCardEl.hidden=false;window.scrollTo({top:0,behavior:'auto'});}
                     updateStats('today'); renderChart('today');
                     break;
                 case 'profile':
