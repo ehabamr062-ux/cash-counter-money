@@ -1,5 +1,5 @@
 // ===== رقم الإصدار ونظام الـ Cache - غيّره مع كل تحديث رئيسي =====
-const APP_VERSION = '6.4.2';
+const APP_VERSION = '6.4.5';
 const CACHE_NAME = `cash-calc-v${APP_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -15,7 +15,16 @@ const STATIC_ASSETS = [
     './libs/cairo.css',
     './libs/font-awesome.min.css',
     './libs/sweetalert2.all.min.js',
-    './webfonts/cairo-900.woff2'
+    './webfonts/cairo-900.woff2',
+    './assets/denominations/200.svg?v=' + APP_VERSION,
+    './assets/denominations/100.svg?v=' + APP_VERSION,
+    './assets/denominations/50.svg?v=' + APP_VERSION,
+    './assets/denominations/20.svg?v=' + APP_VERSION,
+    './assets/denominations/10.svg?v=' + APP_VERSION,
+    './assets/denominations/5.svg?v=' + APP_VERSION,
+    './assets/denominations/1.svg?v=' + APP_VERSION,
+    './assets/denominations/0.5.svg?v=' + APP_VERSION,
+    './assets/denominations/0.25.svg?v=' + APP_VERSION
 ];
 
 // ===== تثبيت Service Worker - يفعّل ويخزن كافة الأصول أوفلاين 100% =====

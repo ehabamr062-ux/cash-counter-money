@@ -6128,3 +6128,228 @@ body.swal2-shown{overflow-y:auto!important;height:auto!important}
 #filter-container .filter-buttons-group{grid-column:1!important;display:grid!important;grid-template-columns:52px 52px 52px minmax(0,1fr)!important;gap:8px!important;width:100%!important}
 #filter-container .filter-buttons-group button{width:100%!important;min-width:0!important;min-height:52px!important;margin:0!important;box-sizing:border-box!important}
 @media(max-width:380px){#filter-container .filter-buttons-group{grid-template-columns:48px 48px 48px minmax(0,1fr)!important}}
+
+/* Calculator transfer fix: labels fully visible on portrait phones */
+.math-transfer-bar{width:100%!important;max-width:100%!important;box-sizing:border-box!important;overflow:visible!important}
+.math-transfer-title{font-size:.95rem!important;line-height:1.5!important;white-space:normal!important}
+.math-transfer-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;width:100%!important;max-width:100%!important}
+.math-transfer-btn{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:54px!important;padding:10px 8px!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.35!important;font-size:.95rem!important;text-align:center!important}
+.math-transfer-btn.target{grid-column:1/-1!important}
+@media(max-width:340px){.math-transfer-grid{grid-template-columns:minmax(0,1fr)!important}.math-transfer-btn.target{grid-column:1!important}}
+
+/* فلوس على جنب — phone portrait */
+.bottom-nav .nav-item span{font-size:.68rem!important;line-height:1.25!important;max-width:100%!important;white-space:normal!important;text-align:center!important}
+.aside-money-card{margin-bottom:96px!important}
+.aside-money-card h2{margin:0 0 8px;font-size:1.45rem}
+.aside-money-help{margin:0 0 14px;color:var(--text-muted);font-weight:750;line-height:1.7}
+.aside-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.aside-mode-btn{min-height:54px;border-radius:15px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-color);font-family:Cairo,sans-serif;font-size:1rem;font-weight:900;padding:10px 6px}
+.aside-mode-btn.active{background:var(--primary-color);border-color:var(--primary-color);color:#fff}
+.aside-panel[hidden]{display:none!important}
+.aside-panel>label,.aside-note-label{display:block;margin:0 0 8px;font-weight:900}
+.aside-direct-wrap{display:flex;align-items:center;gap:10px;background:var(--input-bg);border:1px solid var(--border-color);border-radius:16px;padding:8px 12px}
+.aside-direct-wrap input{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--text-color);font-family:Cairo,sans-serif;font-size:1.7rem;font-weight:900;text-align:center;padding:8px 0}
+.aside-direct-wrap span{font-weight:900;color:var(--text-muted);white-space:nowrap}
+.aside-denominations{display:grid;gap:9px}
+.aside-denomination-row{display:grid;grid-template-columns:74px minmax(0,1fr) 82px;gap:10px;align-items:center;padding:10px;border:1px solid var(--border-color);border-radius:16px;background:var(--input-bg);box-sizing:border-box}
+.aside-denomination-value{font-size:1.25rem;font-weight:950;text-align:center;line-height:1.15}
+.aside-denomination-value small{display:block;font-size:.72rem;color:var(--text-muted);font-weight:800}
+.aside-denomination-row label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;font-weight:850}
+.aside-denomination-row input{width:100%;min-width:0;min-height:50px;box-sizing:border-box;border:1px solid var(--border-color);border-radius:13px;background:var(--card-background);color:var(--text-color);font-family:Cairo,sans-serif;font-size:1.15rem;font-weight:900;text-align:center;padding:8px}
+.aside-denomination-row strong{text-align:center;overflow-wrap:anywhere}
+.aside-note-label{margin-top:16px}
+.aside-note{width:100%;min-height:52px;box-sizing:border-box;border:1px solid var(--border-color);border-radius:14px;background:var(--input-bg);color:var(--text-color);font-family:Cairo,sans-serif;font-size:1rem;padding:10px 12px}
+.aside-total-box{display:flex;flex-direction:column;align-items:center;gap:5px;margin:16px 0;padding:18px 12px;border-radius:18px;background:var(--primary-color);color:#fff;text-align:center}
+.aside-total-box span{font-weight:850}.aside-total-box strong{font-size:1.8rem;line-height:1.2;overflow-wrap:anywhere}.aside-total-box small{font-weight:800;min-height:1.2em}
+.aside-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.aside-save-btn,.aside-clear-btn{min-height:56px;border-radius:15px;font-family:Cairo,sans-serif;font-size:1rem;font-weight:950;padding:10px}
+.aside-save-btn{border:0;background:#16a34a;color:#fff}
+.aside-clear-btn{border:1px solid var(--border-color);background:var(--input-bg);color:#dc2626}
+.aside-saved-at{min-height:1.5em;margin:10px 0 0;text-align:center;color:var(--text-muted);font-weight:750}
+@media(max-width:380px){.aside-denomination-row{grid-template-columns:62px minmax(0,1fr) 70px;gap:7px;padding:9px 7px}.aside-denomination-row label{grid-template-columns:minmax(0,1fr);gap:3px;text-align:center}.aside-denomination-row label span{font-size:.78rem}.bottom-nav .nav-item span{font-size:.62rem!important}}
+.aside-money-card{max-width:760px!important;margin-left:auto!important;margin-right:auto!important}
+.note-icon:has(.denomination-photo){width:58px;height:32px;border-radius:7px;overflow:hidden;background:#fff;padding:1px;box-sizing:border-box}
+.note-icon:has(.denomination-photo.coin){width:36px;height:36px;border-radius:50%}
+.denomination-photo{display:block;width:100%;height:100%;object-fit:contain}
+.denomination-photo.coin{object-fit:cover;border-radius:50%}
+.aside-denomination-photo{display:block;width:64px;height:32px;object-fit:contain;margin:0 auto 3px;border-radius:5px;background:#fff}
+.aside-denomination-photo.coin{width:38px;height:38px;object-fit:cover;border-radius:50%}
+@media(max-width:380px){.aside-denomination-photo{width:54px;height:27px}.aside-denomination-photo.coin{width:34px;height:34px}}
+
+/* 6.4.5 — small portrait phones, home polish, readable dark mode.
+   Final safety layer: text wraps instead of being clipped; no horizontal page scroll. */
+*,*::before,*::after{box-sizing:border-box}
+html,body{width:100%;max-width:100%;overflow-x:clip!important}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+.container,#calculator-card,#history-card,#math-calc-card,#stats-card,#aside-money-card,.phase2-card,.feature-card,.adv-card,.neu-card{width:100%;max-width:100%;min-width:0}
+.container{padding-inline:10px!important}
+#calculator-card,#history-card,#math-calc-card{padding-inline:12px!important}
+button,input,select,textarea,label,summary,h1,h2,h3,p,span,strong,small{max-width:100%}
+button,label,summary,.btn,.feature-btn,.adv-btn,.action-btn-small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.35}
+input,select,textarea{min-width:0!important}
+img,canvas{max-width:100%}
+h1{font-size:clamp(1.35rem,7vw,1.9rem)!important;line-height:1.35!important;text-align:center;overflow-wrap:anywhere}
+h2{line-height:1.4!important;overflow-wrap:anywhere}
+
+/* Home header: controls get their own rows instead of squeezing/cropping. */
+.header-controls{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important;align-items:center!important;width:100%!important}
+.header-group-start{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important;min-width:0!important}
+.header-action-btn{width:100%!important;min-width:0!important;height:46px!important;min-height:46px!important;padding:0!important}
+#currency-status-badge{min-width:0!important;max-width:none!important;min-height:46px!important;padding:8px 10px!important;display:flex!important;align-items:center!important;justify-content:center!important;white-space:normal!important;text-align:center!important}
+#entry-date{grid-column:1/-1!important;width:100%!important;min-width:0!important;min-height:48px!important;padding:8px 12px!important;direction:ltr!important;text-align:center!important;font-size:1rem!important}
+.user-greeting-card,#welcome-msg{overflow-wrap:anywhere;line-height:1.6}
+.profile-bar{grid-template-columns:minmax(0,1fr) 46px 46px!important}
+.profile-bar label{grid-column:1/-1;overflow-wrap:anywhere}
+.profile-bar select{min-width:0!important}
+
+/* Denomination rows keep photo + value visible and controls reachable at 320–390px. */
+.note-row{display:grid!important;grid-template-columns:64px 42px minmax(0,1fr) 42px 48px!important;gap:6px!important;align-items:center!important;padding:10px 8px!important;width:100%!important}
+.currency-info{min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:3px!important}
+.note-icon{max-width:100%!important}
+.note-value{font-size:1.05rem!important;line-height:1.15!important;white-space:normal!important;text-align:center!important}
+.increment-btn,.decrement-btn{width:42px!important;min-width:42px!important;height:48px!important;min-height:48px!important;padding:0!important}
+.input-wrapper{min-width:0!important;width:100%!important}
+.cash-input{width:100%!important;min-width:0!important;min-height:52px!important;font-size:1.2rem!important;text-align:center!important;padding-inline:4px!important}
+.row-total-display{overflow-wrap:anywhere;text-align:center;line-height:1.3}
+.row-quick-tools{display:flex!important;flex-direction:column!important;gap:5px!important;min-width:0!important}
+.bundle-quick-btn,.lock-btn{width:48px!important;min-width:48px!important;min-height:34px!important;padding:3px 2px!important}
+.bundle-quick-btn span{display:block;line-height:1.15}
+.digital-wallet{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+.digital-card{min-width:0!important;padding:12px 8px!important}
+.digital-label{white-space:normal!important;line-height:1.4!important;text-align:center}
+.digital-input{width:100%!important;min-width:0!important;min-height:54px!important;text-align:center!important}
+#total-display{padding-inline:10px!important;overflow:hidden}
+.total-amount-row{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:baseline!important;gap:4px 8px!important;min-width:0}
+#total-amount{font-size:clamp(2rem,12vw,3.2rem)!important;line-height:1.15!important;overflow-wrap:anywhere}
+#equivalent{flex-basis:100%;text-align:center;overflow-wrap:anywhere}
+.tafqeet-display,#papers-display,#total-breakdown{white-space:normal!important;overflow-wrap:anywhere;line-height:1.6}
+.custody-header{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;justify-content:space-between!important}
+.custody-title,.custody-badge{min-width:0;white-space:normal!important;overflow-wrap:anywhere}
+.custody-input-wrap{display:flex!important;gap:8px!important;min-width:0}
+.custody-input-wrap input{flex:1 1 auto!important;width:auto!important;min-width:0!important;min-height:52px!important}
+.custody-clear-btn{flex:0 0 52px!important;width:52px!important;min-height:52px!important}
+.custody-details-row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+.c-col{min-width:0!important;padding-inline:4px!important;text-align:center}
+.c-label,.c-val{display:block;white-space:normal!important;overflow-wrap:anywhere;line-height:1.4}
+.actions{gap:7px!important}
+.actions .btn{min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;padding-inline:3px!important}
+
+/* History, stats, aside, calculator and injected feature cards. */
+.history-shift-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:10px 6px!important}
+.shift-stat-item{min-width:0!important;padding-inline:3px!important;text-align:center}
+.shift-stat-label,.shift-stat-value{white-space:normal!important;overflow-wrap:anywhere;line-height:1.4!important;justify-content:center!important}
+#history-list>li{min-width:0!important}
+#history-list .history-info,#history-list .history-note,#history-list .history-center-status{min-width:0!important;overflow-wrap:anywhere}
+.feature-grid,.adv-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.feature-btn,.adv-btn{min-width:0!important;overflow-wrap:anywhere}
+.stats-periods{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.stat-box{min-width:0!important}
+.variance-summary{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.variance-summary div{min-width:0!important;overflow-wrap:anywhere}
+.variance-item{align-items:flex-start!important}
+.variance-item>*{min-width:0;overflow-wrap:anywhere}
+.aside-mode-btn,.aside-save-btn,.aside-clear-btn{min-width:0!important;overflow-wrap:anywhere}
+.aside-denomination-row{grid-template-columns:68px minmax(0,1fr) 74px!important}
+.aside-denomination-row strong{min-width:0;overflow-wrap:anywhere}
+#math-calc-card>div{padding-inline:8px!important}
+.math-calculator-ui{padding:16px 10px!important;min-width:0}
+#math-display{padding-inline:12px!important;min-width:0}
+#math-expression,#math-result{max-width:100%!important;overflow-wrap:anywhere!important;word-break:break-word!important}
+.math-buttons{gap:8px!important}
+.calc-btn{min-width:0!important;padding-inline:2px!important}
+.math-transfer-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#math-history-list li{overflow-wrap:anywhere}
+
+/* Settings: every internal tab and row remains readable in portrait. */
+#settings-menu .tabs-header{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#settings-menu .tab-btn{min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.3!important}
+#settings-menu summary.neu-card-title{min-width:0!important}
+#settings-menu .title-wrap{min-width:0!important}
+#settings-menu .title-wrap>span{overflow-wrap:anywhere}
+#settings-menu .accordion-content{min-width:0!important}
+#settings-menu .general-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#settings-menu .account-serial-row{display:flex!important;flex-wrap:wrap!important;gap:8px!important;min-width:0}
+#settings-menu .account-serial-row>*{min-width:0!important;overflow-wrap:anywhere}
+#settings-menu .color-picker-box{display:flex!important;flex-wrap:wrap!important;gap:12px!important;justify-content:center!important}
+.adv-row{min-width:0!important}
+.adv-row>span{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.adv-row input[type=checkbox]{flex:0 0 auto}
+.auto-backup-status{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--input-bg);border:1px solid var(--border-color);color:var(--text-muted);font-weight:800;line-height:1.6;text-align:center;overflow-wrap:anywhere}
+
+/* Bottom navigation labels wrap on two lines rather than disappearing. */
+.bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.bottom-nav .nav-item{min-width:0!important;min-height:62px!important}
+.bottom-nav .nav-item span{display:block;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;text-align:center;line-height:1.25!important}
+
+/* Dialogs, PIN and numpad stay inside the phone. */
+.swal2-container{padding:10px!important}
+.swal2-popup{width:min(100%,440px)!important;max-width:100%!important;box-sizing:border-box!important}
+.swal2-title,.swal2-html-container{overflow-wrap:anywhere!important;line-height:1.55!important}
+.swal2-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important;width:100%!important}
+.swal2-actions button{flex:1 1 130px!important;min-width:0!important;white-space:normal!important}
+.pin-overlay{padding:12px!important}
+.pin-card{width:min(100%,380px)!important;max-height:calc(100dvh - 24px);overflow-y:auto;padding:18px 14px!important}
+.pin-pad{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+.pin-key{min-width:0!important;min-height:58px!important;padding-inline:4px!important}
+.numpad-sheet{width:min(100%,520px)!important;max-width:100%!important;max-height:calc(100dvh - 12px);overflow-y:auto;box-sizing:border-box}
+.numpad-quick-multipliers{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important}
+.numpad-quick-btn{min-width:0!important;padding-inline:3px!important;white-space:normal!important}
+.announcement-card,.backup-modal-card{width:min(100%,460px)!important;max-width:100%!important;box-sizing:border-box!important;overflow-wrap:anywhere}
+.backup-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+.backup-btn,.backup-close-btn{min-width:0!important;white-space:normal!important}
+
+/* Dark mode contrast and surfaces, including injected cards and dialogs. */
+:root[data-theme="dark"]{
+ --background-color:#08090d;--card-background:#12141b;--input-bg:#1a1d27;--text-color:#fff7d6;--text-muted:#cbd5e1;--border-color:rgba(212,175,55,.38);--primary-color:#e3bd45;--secondary-color:#f8e7a1;
+}
+:root[data-theme="dark"] body{background:#08090d!important;color:var(--text-color)!important}
+:root[data-theme="dark"] #calculator-card,:root[data-theme="dark"] #history-card,:root[data-theme="dark"] #math-calc-card,:root[data-theme="dark"] .phase2-card,:root[data-theme="dark"] .feature-card,:root[data-theme="dark"] .adv-card,:root[data-theme="dark"] .profile-bar,:root[data-theme="dark"] .neu-card{background:var(--card-background)!important;color:var(--text-color)!important;border-color:var(--border-color)!important}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{background:var(--input-bg)!important;color:var(--text-color)!important;border-color:var(--border-color)!important;color-scheme:dark}
+:root[data-theme="dark"] input::placeholder,:root[data-theme="dark"] textarea::placeholder{color:#94a3b8!important;opacity:1}
+:root[data-theme="dark"] .note-row,:root[data-theme="dark"] .digital-card,:root[data-theme="dark"] .stat-box,:root[data-theme="dark"] .variance-item,:root[data-theme="dark"] .variance-summary div,:root[data-theme="dark"] .aside-denomination-row,:root[data-theme="dark"] .adv-row,:root[data-theme="dark"] .adv-status{background:#171a23!important;color:var(--text-color)!important;border-color:var(--border-color)!important}
+:root[data-theme="dark"] .bottom-nav{background:rgba(10,11,16,.97)!important;border-top:1px solid var(--border-color)!important}
+:root[data-theme="dark"] .bottom-nav .nav-item{color:#e2e8f0!important}
+:root[data-theme="dark"] .bottom-nav .nav-item.active{color:var(--primary-color)!important;background:rgba(212,175,55,.13)!important}
+:root[data-theme="dark"] .swal2-popup,:root[data-theme="dark"] .pin-card,:root[data-theme="dark"] .numpad-sheet,:root[data-theme="dark"] .announcement-card,:root[data-theme="dark"] .backup-modal-card{background:#12141b!important;color:var(--text-color)!important;border:1px solid var(--border-color)!important}
+:root[data-theme="dark"] .swal2-title,:root[data-theme="dark"] .swal2-html-container{color:var(--text-color)!important}
+:root[data-theme="dark"] .eod-banner{background:#2a1c08!important;color:#fde68a!important;border-color:#92400e!important}
+:root[data-theme="dark"] .variance-alert.deficit{background:#2a1015!important;color:#fda4af!important;border-color:#881337!important}
+:root[data-theme="dark"] .variance-alert.surplus{background:#0c1d33!important;color:#93c5fd!important;border-color:#1d4ed8!important}
+:root[data-theme="dark"] .variance-alert.match{background:#052e22!important;color:#6ee7b7!important;border-color:#047857!important}
+:root[data-theme="dark"] .aside-total-box{background:linear-gradient(135deg,#8a6414,#d4af37)!important;color:#111827!important}
+:root[data-theme="dark"] .aside-mode-btn.active,:root[data-theme="dark"] .stats-period-btn.active,:root[data-theme="dark"] #settings-menu .tab-btn.active{background:var(--primary-color)!important;color:#111827!important}
+:root[data-theme="dark"] #settings-modal .settings-shell{background:#08090d!important}
+:root[data-theme="dark"] #settings-menu .tab-btn,:root[data-theme="dark"] #settings-menu .neu-card,:root[data-theme="dark"] #settings-menu details.settings-accordion{background:var(--card-background)!important;color:var(--text-color)!important}
+
+@media(max-width:390px){
+ .container{padding-inline:7px!important}
+ #calculator-card,#history-card,#math-calc-card{padding-inline:9px!important}
+ .note-row{grid-template-columns:58px 38px minmax(0,1fr) 38px 44px!important;gap:5px!important;padding-inline:6px!important}
+ .increment-btn,.decrement-btn{width:38px!important;min-width:38px!important}
+ .bundle-quick-btn,.lock-btn{width:44px!important;min-width:44px!important}
+ .actions .btn{font-size:.8rem!important}
+ .bottom-nav .nav-item span{font-size:.62rem!important}
+ #settings-menu .tab-btn{font-size:.72rem!important;padding-inline:2px!important}
+ .feature-grid,.adv-grid{gap:7px!important}
+ .feature-btn,.adv-btn{font-size:.88rem!important;padding-inline:6px!important}
+ .aside-denomination-row{grid-template-columns:60px minmax(0,1fr) 66px!important;gap:6px!important;padding-inline:7px!important}
+}
+@media(max-width:340px){
+ .header-controls{grid-template-columns:minmax(0,1fr)!important}
+ #currency-status-badge{grid-column:1!important}
+ .note-row{grid-template-columns:52px 34px minmax(0,1fr) 34px 40px!important;gap:4px!important}
+ .increment-btn,.decrement-btn{width:34px!important;min-width:34px!important}
+ .bundle-quick-btn,.lock-btn{width:40px!important;min-width:40px!important;font-size:.78rem!important}
+ .digital-wallet{grid-template-columns:minmax(0,1fr)!important}
+ .custody-details-row{grid-template-columns:minmax(0,1fr)!important}
+ .history-shift-stats{grid-template-columns:minmax(0,1fr)!important}
+ .stats-grid,.feature-grid,.adv-grid,#settings-menu .general-grid{grid-template-columns:minmax(0,1fr)!important}
+ .variance-summary{grid-template-columns:minmax(0,1fr)!important}
+ .aside-denomination-row{grid-template-columns:54px minmax(0,1fr) 58px!important}
+ .math-transfer-grid{grid-template-columns:minmax(0,1fr)!important}
+ .math-transfer-btn.target{grid-column:1!important}
+ #settings-menu .tabs-header{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .numpad-quick-multipliers{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .backup-actions{grid-template-columns:minmax(0,1fr)!important}
+}

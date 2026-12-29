@@ -21,24 +21,24 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#0A0607">
     <meta name="msapplication-TileColor" content="#0A0607">
-    <meta name="msapplication-TileImage" content="icons/icon-144.png?v=6.4.2">
+    <meta name="msapplication-TileImage" content="icons/icon-144.png?v=6.4.5">
 
     <!-- PWA Manifest -->
-    <link rel="manifest" href="manifest.json?v=6.4.2">
+    <link rel="manifest" href="manifest.json?v=6.4.5">
 
     <!-- Apple & Standard Icons (With Versioning) -->
-    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png?v=6.4.2">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.4.2">
-    <link rel="shortcut icon" href="icons/icon-192.png?v=6.4.2">
+    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png?v=6.4.5">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.4.5">
+    <link rel="shortcut icon" href="icons/icon-192.png?v=6.4.5">
 
     <!-- Local Fast & 100% Offline Libraries -->
     <link rel="stylesheet" href="libs/cairo.css">
     <link rel="stylesheet" href="libs/font-awesome.min.css">
     <script defer src="libs/sweetalert2.all.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=6.4.2">
-    <link rel="stylesheet" href="features.css?v=6.4.2">
-    <link rel="stylesheet" href="advanced.css?v=6.4.2">
+    <link rel="stylesheet" href="style.css?v=6.4.5">
+    <link rel="stylesheet" href="features.css?v=6.4.5">
+    <link rel="stylesheet" href="advanced.css?v=6.4.5">
 </head>
 
 <body>
@@ -197,6 +197,41 @@
             </div>
             <p id="stats-currency-note" class="stats-note"></p>
             <div class="stats-chart-wrap"><canvas id="statsChart" aria-label="رسم الإحصائيات"></canvas></div>
+        </section>
+
+        <section id="aside-money-card" class="phase2-card aside-money-card" hidden aria-label="فلوس على جنب">
+            <h2><i class="fas fa-wallet"></i> فلوس على جنب</h2>
+            <p class="aside-money-help">اكتب المبلغ على طول، أو عدّه بالفئات. الحفظ تلقائي ويدخل في النسخة الاحتياطية.</p>
+            <div class="aside-mode-switch" role="group" aria-label="طريقة إدخال الفلوس على جنب">
+                <button id="aside-mode-direct" class="aside-mode-btn active" type="button">المبلغ على طول</button>
+                <button id="aside-mode-categories" class="aside-mode-btn" type="button">بالفئات</button>
+            </div>
+
+            <div id="aside-direct-panel" class="aside-panel">
+                <label for="aside-direct-amount">المبلغ المحطوط على جنب</label>
+                <div class="aside-direct-wrap">
+                    <input id="aside-direct-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+                    <span id="aside-direct-currency">جنيه</span>
+                </div>
+            </div>
+
+            <div id="aside-categories-panel" class="aside-panel" hidden>
+                <div id="aside-denominations" class="aside-denominations"></div>
+            </div>
+
+            <label class="aside-note-label" for="aside-note">ملاحظة (اختياري)</label>
+            <input id="aside-note" class="aside-note" type="text" maxlength="120" placeholder="مثال: فلوس المورد / احتياطي">
+
+            <div class="aside-total-box" aria-live="polite">
+                <span>إجمالي الفلوس على جنب</span>
+                <strong id="aside-total">0.00 جنيه</strong>
+                <small id="aside-papers"></small>
+            </div>
+            <div class="aside-actions">
+                <button id="aside-save-btn" class="aside-save-btn" type="button"><i class="fas fa-save"></i> حفظ</button>
+                <button id="aside-clear-btn" class="aside-clear-btn" type="button"><i class="fas fa-trash-restore"></i> تصفير</button>
+            </div>
+            <p id="aside-saved-at" class="aside-saved-at"></p>
         </section>
     <div id="settings-modal">
         <div class="modal-content settings-shell">
@@ -484,6 +519,11 @@
                                     </label>
                                 </div>
 
+                                <label class="switch-container" for="save-sound-toggle" style="margin-bottom: 14px;">
+                                    <span style="color: var(--text-color); font-weight: 850; font-size: 0.95em;">🔔 صوت خفيف عند الحفظ</span>
+                                    <input type="checkbox" id="save-sound-toggle" checked>
+                                </label>
+
                                 <div>
                                     <label id="language-label-settings"
                                         style="display:block; margin-bottom:6px; color: var(--text-color); font-size: 0.88em; font-weight: 850;">لغة واجهة البرنامج:</label>
@@ -577,7 +617,13 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <p class="backup-help">النسخة تشمل السجلات والمدخلات وبيانات المتجر والإعدادات، ولا تشمل كلمة المرور. عند الاستيراد هنحفظ نسخة من بياناتك الحالية الأول.</p><div class="general-grid">
+                                <p class="backup-help">النسخة تشمل السجلات والمدخلات وبيانات المتجر والإعدادات، ولا تشمل كلمة المرور. عند الاستيراد هنحفظ نسخة من بياناتك الحالية الأول.</p>
+                                <label class="switch-container" for="auto-local-backup-toggle">
+                                    <span>☑ نسخ احتياطي تلقائي على الجهاز</span>
+                                    <input type="checkbox" id="auto-local-backup-toggle" checked>
+                                </label>
+                                <p id="auto-local-backup-status" class="auto-backup-status" aria-live="polite">النسخة التلقائية بتتحفظ محلياً على الجهاز، ومش بتتبعت لأي مكان.</p>
+                                <div class="general-grid">
                                     <button id="export-btn" class="action-btn-small"><i class="fas fa-share-alt"
                                             style="color: #10B981;"></i> مشاركة نسخة احتياطية</button>
                                     <button id="import-btn" class="action-btn-small"><i class="fas fa-upload"
@@ -645,11 +691,11 @@
                     <!-- تبويب حول البرنامج -->
                     <div id="tab-about" class="tab-pane">
                         <div class="neu-card" style="text-align: center; padding: 25px 15px;">
-                            <img src="icons/icon-192.png?v=6.4.2" alt="شعار حاسبة النقدية الملكي" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px; display: block; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); border: 2px solid var(--gold-primary);">
+                            <img src="icons/icon-192.png?v=6.4.5" alt="شعار حاسبة النقدية الملكي" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px; display: block; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); border: 2px solid var(--gold-primary);">
                             <h2
                                 style="margin: 0; font-size: 1.6em; background: var(--gold-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-weight: 900;">
                                 حاسبة النقدية الذكية Pro</h2>
-                            <p style="color: var(--primary-color); font-weight: 800; margin-top: 5px; font-size: 1em;">الإصدار V6.4.2 Pro</p>
+                            <p style="color: var(--primary-color); font-weight: 800; margin-top: 5px; font-size: 1em;">الإصدار V6.4.5 Pro</p>
 
                             <!-- كارت تثبيت التحديث على الشاشة الرئيسية -->
                             <div style="margin-top: 15px; padding: 12px 14px; text-align: right; background: var(--input-bg); border-radius: 16px; border: 1.5px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 10px;">
@@ -865,13 +911,13 @@
             <i class="fas fa-calculator"></i>
             <span>الآلة الحاسبة</span>
         </button>
+        <button class="nav-item" onclick="handleBottomNav('aside', this)">
+            <i class="fas fa-wallet"></i>
+            <span>فلوس على جنب</span>
+        </button>
         <button class="nav-item" onclick="handleBottomNav('stats', this)">
             <i class="fas fa-chart-bar"></i>
             <span>الإحصائيات</span>
-        </button>
-        <button class="nav-item" onclick="handleBottomNav('settings', this)">
-            <i class="fas fa-cog"></i>
-            <span>إعدادات</span>
         </button>
     </nav>
 
@@ -884,7 +930,7 @@
                 <div style="font-size: 2.2em; margin-bottom: 4px;">🎉</div>
                 <h2 style="color: var(--primary-color); margin: 0; font-size: 1.4em; font-weight: 900;">تم إطلاق تحديث جديد!</h2>
                 <span style="display: inline-block; margin-top: 6px; background: rgba(255,51,75,0.15); color: var(--primary-color); padding: 4px 12px; border-radius: 12px; font-size: 0.85em; font-weight: 800; border: 1px solid var(--border-color);">
-                    الإصدار V6.4.2 Pro
+                    الإصدار V6.4.5 Pro
                 </span>
             </div>
 
@@ -973,9 +1019,9 @@
         </button>
     </div>
 
-    <script defer src="script.js?v=6.4.2"></script>
-    <script defer src="features.js?v=6.4.2"></script>
-    <script defer src="advanced.js?v=6.4.2"></script>
+    <script defer src="script.js?v=6.4.5"></script>
+    <script defer src="features.js?v=6.4.5"></script>
+    <script defer src="advanced.js?v=6.4.5"></script>
 </body>
 
 </html>

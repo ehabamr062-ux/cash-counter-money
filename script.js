@@ -47,7 +47,7 @@ window.AppStorage = {
                             if (this.cache[cursor.key] === undefined || this.cache[cursor.key] === null) {
                                 this.cache[cursor.key] = cursor.value;
                                 // عدم كتابة السجلات الكبيرة في localStorage لتفادي خطأ QuotaExceededError
-                                if (cursor.key !== 'cashCalculatorHistory' && cursor.key !== 'bayan_last_auto_backup' && cursor.key !== 'bayan_exit_auto_backup') {
+                                if (!['cashCalculatorHistory','bayan_last_auto_backup','bayan_exit_auto_backup','cash_local_auto_backup_v1','cash_local_auto_backup_previous_v1'].includes(cursor.key)) {
                                     try { localStorage.setItem(cursor.key, cursor.value); } catch (err) {}
                                 }
                             }
@@ -85,7 +85,7 @@ window.AppStorage = {
         this.cache[key] = value;
         
         // حماية كوتا localStorage من الامتلاء مع السجلات الكبيرة لسنوات طويلة
-        const isLargeKey = key === 'cashCalculatorHistory' || key === 'bayan_last_auto_backup' || key === 'bayan_exit_auto_backup';
+        const isLargeKey = ['cashCalculatorHistory','bayan_last_auto_backup','bayan_exit_auto_backup','cash_local_auto_backup_v1','cash_local_auto_backup_previous_v1'].includes(key);
         if (!isLargeKey) {
             try { localStorage.setItem(key, value); } catch (e) {}
         } else {
@@ -159,6 +159,18 @@ window.AppStorage.initSync();
 
         let currencyDenominations = [200, 100, 50, 20, 10, 5, 1, 0.50, 0.25];
         let currencySymbol = 'جنيه';
+        let currentCurrencyCode = 'egp';
+        const denominationImages = {
+            200: 'assets/denominations/200.svg',
+            100: 'assets/denominations/100.svg',
+            50: 'assets/denominations/50.svg',
+            20: 'assets/denominations/20.svg',
+            10: 'assets/denominations/10.svg',
+            5: 'assets/denominations/5.svg',
+            1: 'assets/denominations/1.svg',
+            0.5: 'assets/denominations/0.5.svg',
+            0.25: 'assets/denominations/0.25.svg'
+        };
         const icons = {
             200: '<i class="fas fa-money-bill" style="color: #556b2f;"></i>', // Olive (200 EGP)
             100: '<i class="fas fa-money-bill" style="color: #6a4c93;"></i>', // Purple (100 EGP)
@@ -390,6 +402,7 @@ window.AppStorage.initSync();
         }
 
         function updateCurrency(currency) {
+            currentCurrencyCode = currency || 'egp';
             switch (currency) {
                 case 'usd':
                     currencyDenominations = [100, 50, 20, 10, 5, 1, 0.5, 0.25, 0.1, 0.05];
@@ -440,7 +453,10 @@ window.AppStorage.initSync();
         // دالة موحدة لإنشاء صف العملة (Widget) فسيح وأنيق
         function createCurrencyRowHTML(value) {
             const displayValue = value.toFixed(value % 1 === 0 ? 0 : 2);
-            const icon = icons[value] || '💰';
+            const image = currentCurrencyCode === 'egp' ? denominationImages[value] : null;
+            const icon = image
+                ? `<img class="denomination-photo${value < 5 ? ' coin' : ''}" src="${image}" alt="فئة ${displayValue} جنيه" loading="lazy" decoding="async">`
+                : (icons[value] || '💰');
             const rowTotalId = `total-${value.toString().replace('.', '-')}`;
 
             // زر الرزم (100 ورقة/قطعة) لكافة الفئات النقدية والمعدنية
@@ -1739,7 +1755,6 @@ window.AppStorage.initSync();
         }
 
         document.getElementById('save-btn').addEventListener('click', async () => {
-            playSound('save');
             const grandTotal = calculateTotal();
             if (grandTotal <= 0) {
                 Swal.fire({ icon: 'warning', title: 'لا يمكن حفظ سجل فارغ' });
@@ -1839,7 +1854,8 @@ window.AppStorage.initSync();
             // إظهار جميع السجلات والعملية الجديدة فوراً في بداية القائمة
             dateFilterInput.value = '';
 
-            playSound('success');
+            playSound('save');
+            scheduleLocalAutoBackup('daily-save');
             Swal.fire({ icon: 'success', title: 'تم الحفظ بنجاح!', text: `إجمالي: ${grandTotal.toFixed(2)}` });
             resetInputs();
             document.getElementById('history-card').scrollIntoView({ behavior: 'smooth' });
@@ -2481,7 +2497,7 @@ window.AppStorage.initSync();
         window.generateFullBackupData = function () {
             const parse=(key,fallback)=>{try{const v=JSON.parse(AppStorage.getItem(key)||'');return v??fallback}catch(e){return fallback}};
             const history=parse('cashCalculatorHistory',[]);
-            const keys=['selectedCurrency','selectedLanguage','theme','colorTheme','exchangeRate','soundEnabled','showCustodyCard','systemTotal','hide_coin_1','hide_coin_05','hide_coin_025','autosaveEnabled','entryDate','lastReceiptCounter'];
+            const keys=['selectedCurrency','selectedLanguage','theme','colorTheme','exchangeRate','soundEnabled','saveSoundEnabled','autoLocalBackupEnabled','showCustodyCard','systemTotal','hide_coin_1','hide_coin_05','hide_coin_025','autosaveEnabled','entryDate','lastReceiptCounter'];
             const settings={};keys.forEach(k=>{const v=AppStorage.getItem(k);if(v!==null)settings[k]=v});
             settings.currency=settings.selectedCurrency||'egp';settings.language=settings.selectedLanguage||'ar';settings.theme=settings.theme||'light';
             return {
@@ -2491,6 +2507,47 @@ window.AppStorage.initSync();
                 history:Array.isArray(history)?history:[],totalRecords:Array.isArray(history)?history.length:0,...(window.CashFeatures?.backupExtra()||{}),...(window.CashAdvanced?.backupExtra()||{})
             };
         };
+
+        // نسخ احتياطي تلقائي محلي فقط: نسخة حالية وسابقة داخل تخزين التطبيق على الجهاز.
+        // لا يتم إرسال أي بيانات إلى Google Drive أو أي سيرفر من هذه الدالة.
+        let localAutoBackupTimer = null;
+        function autoLocalBackupEnabled() {
+            return AppStorage.getItem('autoLocalBackupEnabled') !== 'false';
+        }
+        function updateAutoLocalBackupStatus(message) {
+            const el = document.getElementById('auto-local-backup-status');
+            if (!el) return;
+            if (message) { el.textContent = message; return; }
+            const at = AppStorage.getItem('cash_local_auto_backup_at');
+            el.textContent = autoLocalBackupEnabled()
+                ? (at ? `آخر نسخة تلقائية على الجهاز: ${new Date(at).toLocaleString('ar-EG')}` : 'النسخة التلقائية مفعّلة وبتتحفظ محلياً على الجهاز.')
+                : 'النسخة التلقائية متوقفة. تقدر تفعّلها بمربع الصح.';
+        }
+        function saveLocalAutoBackup(reason = 'auto') {
+            if (!autoLocalBackupEnabled()) { updateAutoLocalBackupStatus(); return false; }
+            try {
+                const previous = AppStorage.getItem('cash_local_auto_backup_v1');
+                if (previous) AppStorage.setItem('cash_local_auto_backup_previous_v1', previous);
+                const backup = generateFullBackupData();
+                backup.localAutoBackup = { reason, savedAt: new Date().toISOString(), storage: 'device-only' };
+                AppStorage.setItem('cash_local_auto_backup_v1', JSON.stringify(backup));
+                AppStorage.setItem('cash_local_auto_backup_at', backup.localAutoBackup.savedAt);
+                AppStorage.flushQueue?.();
+                updateAutoLocalBackupStatus();
+                return true;
+            } catch (e) {
+                updateAutoLocalBackupStatus('تعذر حفظ النسخة التلقائية على الجهاز. بياناتك الحالية زي ما هي، جرّب تصدير نسخة يدوياً.');
+                return false;
+            }
+        }
+        function scheduleLocalAutoBackup(reason = 'change', delay = 1200) {
+            if (!autoLocalBackupEnabled()) return;
+            clearTimeout(localAutoBackupTimer);
+            localAutoBackupTimer = setTimeout(() => saveLocalAutoBackup(reason), delay);
+        }
+        window.saveLocalAutoBackup = saveLocalAutoBackup;
+        window.scheduleLocalAutoBackup = scheduleLocalAutoBackup;
+        window.updateAutoLocalBackupStatus = updateAutoLocalBackupStatus;
 
         window.triggerBackupModal = function (autoDownload = true) {
             const overlay = document.getElementById('backup-modal-overlay');
@@ -2532,14 +2589,22 @@ window.AppStorage.initSync();
 
             // حفظ نسخة احتياطية تلقائية عند الخروج من التطبيق أو إغلاق الصفحة
             window.addEventListener('beforeunload', () => {
-                const backupData = generateFullBackupData();
-                AppStorage.setItem('bayan_exit_auto_backup', JSON.stringify(backupData));
+                if (autoLocalBackupEnabled()) {
+                    const backupData = generateFullBackupData();
+                    AppStorage.setItem('bayan_exit_auto_backup', JSON.stringify(backupData));
+                    saveLocalAutoBackup('exit');
+                }
+                AppStorage.flushQueue?.();
             });
 
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'hidden') {
-                    const backupData = generateFullBackupData();
-                    AppStorage.setItem('bayan_exit_auto_backup', JSON.stringify(backupData));
+                    if (autoLocalBackupEnabled()) {
+                        const backupData = generateFullBackupData();
+                        AppStorage.setItem('bayan_exit_auto_backup', JSON.stringify(backupData));
+                        saveLocalAutoBackup('hidden');
+                    }
+                    AppStorage.flushQueue?.();
                 }
             });
         });
@@ -2630,7 +2695,7 @@ if (isFullBackup && result.isDenied) {
                                     if (importedSettings && typeof importedSettings==='object') {
                                         const allowed={selectedCurrency:['egp','usd','eur'],selectedLanguage:['ar','en','fr'],theme:['light','dark']};
                                         Object.entries(allowed).forEach(([k,vals])=>{const v=importedSettings[k]||importedSettings[k.replace('selected','').toLowerCase()];if(vals.includes(v))AppStorage.setItem(k,v)});
-                                        ['colorTheme','exchangeRate','soundEnabled','showCustodyCard','systemTotal','hide_coin_1','hide_coin_05','hide_coin_025','autosaveEnabled','entryDate','lastReceiptCounter'].forEach(k=>{if(importedSettings[k]!=null)AppStorage.setItem(k,txt(importedSettings[k],80))});
+                                        ['colorTheme','exchangeRate','soundEnabled','saveSoundEnabled','autoLocalBackupEnabled','systemTotal','hide_coin_1','hide_coin_05','hide_coin_025','autosaveEnabled','entryDate','lastReceiptCounter'].forEach(k=>{if(importedSettings[k]!=null)AppStorage.setItem(k,txt(importedSettings[k],80))});
                                     }
                                     if(parsed.inputs&&typeof parsed.inputs==='object'&&!Array.isArray(parsed.inputs))AppStorage.setItem('cashCalculatorInputs',JSON.stringify(parsed.inputs));
                                     if(Array.isArray(parsed.mathHistory))AppStorage.setItem('mathCalculatorHistory',JSON.stringify(parsed.mathHistory.slice(0,20)));
@@ -2949,16 +3014,7 @@ if (isFullBackup && result.isDenied) {
                 AppStorage.setItem('systemTotal', numVal.toString());
                 targetLabel = 'مبيعات النظام (العهدة)';
 
-                // إذا كان كارت العهدة مخفياً، نقوم بإظهاره تلقائياً
-                const card = document.getElementById('custody-card');
-                if (card && (card.style.display === 'none' || getComputedStyle(card).display === 'none')) {
-                    card.style.display = 'block';
-                    AppStorage.setItem('showCustodyCard', 'true');
-                    const t1 = document.getElementById('show-custody-card-toggle');
-                    const t2 = document.getElementById('show-custody-card-toggle-data');
-                    if (t1) t1.checked = true;
-                    if (t2) t2.checked = true;
-                }
+                // لا يُظهر الترحيل كارت العهدة تلقائياً؛ الإظهار من الإعدادات فقط.
             }
 
             // الرجوع للرئيسية والتحديث
@@ -3531,6 +3587,25 @@ if (isFullBackup && result.isDenied) {
 
             const soundEnabled = AppStorage.getItem('soundEnabled') !== 'false';
             if (document.getElementById('sound-toggle')) document.getElementById('sound-toggle').checked = soundEnabled;
+            const saveSoundEl = document.getElementById('save-sound-toggle');
+            if (saveSoundEl) {
+                saveSoundEl.checked = AppStorage.getItem('saveSoundEnabled') !== 'false';
+                saveSoundEl.onchange = (e) => {
+                    AppStorage.setItem('saveSoundEnabled', e.target.checked ? 'true' : 'false');
+                    if (e.target.checked) playSound('save');
+                };
+            }
+            const autoBackupEl = document.getElementById('auto-local-backup-toggle');
+            if (autoBackupEl) {
+                autoBackupEl.checked = autoLocalBackupEnabled();
+                autoBackupEl.onchange = (e) => {
+                    AppStorage.setItem('autoLocalBackupEnabled', e.target.checked ? 'true' : 'false');
+                    if (e.target.checked) saveLocalAutoBackup('enabled');
+                    else updateAutoLocalBackupStatus();
+                };
+            }
+            updateAutoLocalBackupStatus();
+            scheduleLocalAutoBackup('startup', 2500);
 
             // 1. استعادة إعدادات إخفاء العملات وتثبيت الـ Checkbox
             if (document.getElementById('hide-coin-1')) {
@@ -3569,7 +3644,12 @@ if (isFullBackup && result.isDenied) {
                 };
             }
 
-            // 4. استعادة حالة إظهار/إخفاء كارت العهدة ومبيعات النظام
+            // 4. كارت العهدة مخفي إجبارياً افتراضياً حتى عند المستخدمين الحاليين.
+            // تُصفّر الحالة القديمة مرة واحدة، وبعدها لا يظهر إلا بتفعيل المستخدم من الإعدادات.
+            if (AppStorage.getItem('custodyCardDefaultHiddenV1') !== 'true') {
+                AppStorage.setItem('showCustodyCard', 'false');
+                AppStorage.setItem('custodyCardDefaultHiddenV1', 'true');
+            }
             const showCustodyCard = AppStorage.getItem('showCustodyCard') === 'true';
             const custodyCardEl = document.getElementById('custody-card');
             if (custodyCardEl) {
@@ -3730,7 +3810,7 @@ if (isFullBackup && result.isDenied) {
                     </div>
                 `;
                 welcomeMsgElem.onclick = () => {
-                    handleBottomNav('settings', document.querySelectorAll('.nav-item')[4]);
+                    handleBottomNav('settings', null);
                     switchTabByName('profile');
                 };
             }
@@ -4124,6 +4204,7 @@ if (isFullBackup && result.isDenied) {
             const calcCard = document.getElementById('calculator-card');
             const historyCard = document.getElementById('history-card');
             const settingsModal = document.getElementById('settings-modal'); const statsCardEl=document.getElementById('stats-card'); if(statsCardEl)statsCardEl.hidden=true;
+            const asideCardEl=document.getElementById('aside-money-card'); if(asideCardEl)asideCardEl.hidden=true;
 
             // إعادة تعيين العرض الافتراضي (إظهار الكل مؤقتاً)
             calcCard.style.display = 'block';
@@ -4155,6 +4236,11 @@ if (isFullBackup && result.isDenied) {
                     settingsModal.style.display = 'none';
                     document.getElementById('math-calc-card').style.display = 'none';
                     document.querySelector('.digital-wallet').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    break;
+                case 'aside':
+                    calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
+                    document.getElementById('math-calc-card').style.display='none';
+                    if(asideCardEl){asideCardEl.hidden=false;window.CashFeatures?.renderAsideMoney?.();asideCardEl.scrollIntoView({behavior:'smooth',block:'start'});}
                     break;
                 case 'stats':
                     calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
@@ -4679,6 +4765,7 @@ if (isFullBackup && result.isDenied) {
         window.playSound = function(type = 'tick') {
             const isEnabled = AppStorage.getItem('soundEnabled');
             if (isEnabled === 'false' || isEnabled === false) return;
+            if (type === 'save' && AppStorage.getItem('saveSoundEnabled') === 'false') return;
 
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -4725,6 +4812,30 @@ if (isFullBackup && result.isDenied) {
                     osc.stop(now + 0.35);
                     osc2.start(now + 0.16);
                     osc2.stop(now + 0.35);
+                } else if (type === 'save') {
+                    // نغمة حفظ خفيفة قصيرة، أهدى من صوت النجاح العام.
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.09);
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.018);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'cash') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(1046.5, now);
+                    osc.frequency.setValueAtTime(1318.5, now + 0.07);
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.start(now); osc.stop(now + 0.22);
+                } else if (type === 'trash') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.exponentialRampToValueAtTime(180, now + 0.12);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+                    osc.start(now); osc.stop(now + 0.13);
                 } else if (type === 'error') {
                     osc.type = 'sawtooth';
                     osc.frequency.setValueAtTime(280, now);
@@ -4764,7 +4875,7 @@ if (isFullBackup && result.isDenied) {
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.2.0';
+        const CURRENT_APP_VERSION = '6.4.5';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {
