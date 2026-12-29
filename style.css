@@ -6243,3 +6243,9 @@ h2{line-height:1.4!important;overflow-wrap:anywhere}
 
 /* Theme switch speed: one instant repaint, no hundreds of colour/shadow transitions. */
 html.theme-switching *,html.theme-switching *::before,html.theme-switching *::after{transition:none!important;animation-duration:.001ms!important}
+
+/* NEW badge on the bottom “فلوس على جنب” tab. */
+.bottom-nav{overflow:visible!important}
+.bottom-nav .nav-item-new{position:relative!important;overflow:visible!important}
+.bottom-nav .nav-new-badge{position:absolute!important;top:-7px!important;inset-inline-end:2px!important;z-index:2;display:inline-flex!important;align-items:center;justify-content:center;min-width:34px;height:17px;padding:0 5px;border:2px solid var(--card-background,#fff);border-radius:999px;background:#dc2626;color:#fff!important;font-family:Cairo,sans-serif;font-size:.58rem!important;font-weight:950;line-height:1;letter-spacing:.02em;white-space:nowrap!important;box-shadow:0 3px 8px rgba(220,38,38,.28);pointer-events:none}
+@media(max-width:360px){.bottom-nav .nav-new-badge{inset-inline-end:0!important;min-width:31px;height:16px;font-size:.54rem!important}}
