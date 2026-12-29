@@ -1,152 +1,175 @@
-// ===== رقم الإصدار ونظام الـ Cache - غيّره مع كل تحديث رئيسي =====
-const APP_VERSION = '6.4.9';
-const CACHE_NAME = `cash-calc-v${APP_VERSION}`;
+// حاسبة النقدية الذكية Pro — Offline 100%
+// لا يفعّل أي تحديث إلا بعد تنزيل كل ملفات النسخة الجديدة بنجاح،
+// حتى لا تختلط ملفات نسختين أو يفتح التطبيق ناقصاً من دون إنترنت.
+const APP_VERSION = '6.5.0';
+const CACHE_PREFIX = 'cash-calc-v';
+const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
+const APP_SHELL = './index.html';
 
-const STATIC_ASSETS = [
-    './index.html?v=' + APP_VERSION,
-    './style.css?v=' + APP_VERSION,
-    './script.js?v=' + APP_VERSION,
-    './features.css?v=' + APP_VERSION,
-    './indexes.js?v=' + APP_VERSION,
-    './features.js?v=' + APP_VERSION,
-    './advanced.css?v=' + APP_VERSION,
-    './advanced.js?v=' + APP_VERSION,
-    './manifest.json?v=' + APP_VERSION,
-    './icons/icon-192.png?v=' + APP_VERSION,
+// كل ما يحتاجه التطبيق فعلياً بعد أول تثبيت ناجح.
+// المسارات هنا من دون ?v= لأن المطابقة أدناه تتجاهل اختلاف رقم الإصدار
+// في الرابط، فتشتغل الروابط القديمة والجديدة من نفس النسخة المخزنة.
+const PRECACHE_URLS = [
+    './',
+    './index.html',
+    './style.css',
+    './features.css',
+    './advanced.css',
+    './script.js',
+    './indexes.js',
+    './features.js',
+    './advanced.js',
+    './manifest.json',
+    './version.json',
+    './notifications.json',
     './libs/cairo.css',
     './libs/font-awesome.min.css',
     './libs/sweetalert2.all.min.js',
-    './webfonts/cairo-900.woff2',
-    './assets/denominations/200.svg?v=' + APP_VERSION,
-    './assets/denominations/100.svg?v=' + APP_VERSION,
-    './assets/denominations/50.svg?v=' + APP_VERSION,
-    './assets/denominations/20.svg?v=' + APP_VERSION,
-    './assets/denominations/10.svg?v=' + APP_VERSION,
-    './assets/denominations/5.svg?v=' + APP_VERSION,
-    './assets/denominations/1.svg?v=' + APP_VERSION,
-    './assets/denominations/0.5.svg?v=' + APP_VERSION,
-    './assets/denominations/0.25.svg?v=' + APP_VERSION
+    './libs/chart.umd.min.js',
+    './libs/html2canvas.min.js',
+    './webfonts/fa-brands-400.woff2',
+    './webfonts/fa-regular-400.woff2',
+    './webfonts/fa-solid-900.woff2',
+    './icons/icon-72.png',
+    './icons/icon-96.png',
+    './icons/icon-128.png',
+    './icons/icon-144.png',
+    './icons/icon-152.png',
+    './icons/icon-192.png',
+    './icons/icon-384.png',
+    './icons/icon-512.png',
+    './assets/denominations/200.svg',
+    './assets/denominations/100.svg',
+    './assets/denominations/50.svg',
+    './assets/denominations/20.svg',
+    './assets/denominations/10.svg',
+    './assets/denominations/5.svg',
+    './assets/denominations/1.svg',
+    './assets/denominations/0.5.svg',
+    './assets/denominations/0.25.svg'
 ];
 
-// ===== تثبيت Service Worker - يفعّل ويخزن كافة الأصول أوفلاين 100% =====
 self.addEventListener('install', event => {
-    console.log(`[SW v${APP_VERSION}] 🚀 تثبيت Service Worker الجديد...`);
-    // التخطي الفوري للانتظار لتفعيل الكود الجديد فوراً
-    self.skipWaiting();
-    event.waitUntil(
-        caches.open(CACHE_NAME).then(cache => Promise.allSettled(
-            STATIC_ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' })))
-        ))
-    );
-});
-
-// ===== تفعيل - تنظيف الكاش القديم بالكامل واستلام التحكم فوراً =====
-self.addEventListener('activate', event => {
-    console.log(`[SW v${APP_VERSION}] ⚡ تفعيل الخدمة وتنظيف الكاش القديم...`);
-    event.waitUntil(
-        caches.keys().then(cacheNames => {
-            return Promise.all(
-                cacheNames
-                    .filter(name => name !== CACHE_NAME)
-                    .map(name => {
-                        console.log(`[SW v${APP_VERSION}] 🗑️ حذف كاش قديم:`, name);
-                        return caches.delete(name);
-                    })
-            );
-        }).then(() => {
-            console.log(`[SW v${APP_VERSION}] 🎯 استلام التحكم الفوري (clients.claim)`);
-            return self.clients.claim();
-        })
-    );
-});
-
-// ===== استراتيجيات جلب الموارد والتعامل مع الشبكة والكاش =====
-self.addEventListener('fetch', event => {
-    if (!event.request.url.startsWith('http')) return;
-    if (event.request.method !== 'GET') return;
-
-    const url = new URL(event.request.url);
-
-    // 1. ملف فحص الإصدار والإشعارات السحابية (Network Only دائمًا مع منع الكاش تمامًا)
-    if (url.pathname.includes('version.json') || url.pathname.includes('notifications.json')) {
-        event.respondWith(
-            fetch(new Request(event.request.url, { cache: 'no-store' }))
-                .catch(() => caches.match(event.request))
-        );
-        return;
-    }
-
-    // 2. أسعار الصرف ومصادر الـ API الخارجية - Network First
-    if (url.hostname.includes('exchangerate') || url.hostname.includes('api.')) {
-        event.respondWith(
-            fetch(event.request).catch(() => caches.match(event.request))
-        );
-        return;
-    }
-
-    // 3. الأيقونات والمانفيست والملفات الحيوية - Network First مع التحديث الفوري للكاش
-    if (event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
-        event.respondWith(
-            fetch(new Request(event.request.url, { cache: 'no-cache' })).then(networkResponse => {
-                if (networkResponse && networkResponse.status === 200) {
-                    const clone = networkResponse.clone();
-                    caches.open(CACHE_NAME).then(cache => {
-                        cache.put(event.request, clone);
-                        // تخزين النسخة المجردة من البارامترات أيضاً لضمان العمل Offline
-                        const cleanUrl = url.origin + url.pathname;
-                        if (cleanUrl !== event.request.url) {
-                            cache.put(cleanUrl, networkResponse.clone());
-                        }
-                    });
-                }
-                return networkResponse;
-            }).catch(() => {
-                // إذا كان المستخدم Offline يقرأ من الكاش فوراً
-                return caches.match(event.request).then(res => {
-                    if (res) return res;
-                    const cleanUrl = url.origin + url.pathname;
-                    return caches.match(cleanUrl);
-                });
-            })
-        );
-        return;
-    }
-
-    // 4. باقي ملفات التطبيق (HTML, CSS, JS, Fonts, Libs) - Cache First فائق السرعة (0ms) مع Background Revalidation
-    event.respondWith(
-        caches.match(event.request).then(cachedResponse => {
-            if (cachedResponse) {
-                // تحديث صامت في الخلفية عند توفر اتصال
-                fetch(event.request).then(networkResponse => {
-                    if (networkResponse && networkResponse.status === 200) {
-                        caches.open(CACHE_NAME).then(cache => cache.put(event.request, networkResponse));
-                    }
-                }).catch(() => { /* وضع عدم الاتصال */ });
-
-                return cachedResponse;
+    event.waitUntil((async () => {
+        // نجلب كل الملفات أولاً ونتحقق منها قبل كتابة أي ملف في كاش النسخة
+        // الجديدة. لو انقطع النت أو نقص ملف، يفشل التثبيت وتبقى النسخة
+        // القديمة الكاملة شغالة كما هي.
+        const responses = await Promise.all(PRECACHE_URLS.map(async url => {
+            const response = await fetch(new Request(url, { cache: 'reload' }));
+            if (!response || !response.ok) {
+                throw new Error(`Offline precache failed: ${url} (${response ? response.status : 'no response'})`);
             }
+            return [url, response];
+        }));
 
-            // في حال لم يكن في الكاش، يجلبه من الشبكة ويخزنه
-            return fetch(event.request).then(networkResponse => {
-                if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
-                    const responseClone = networkResponse.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, responseClone));
-                }
-                return networkResponse;
-            }).catch(() => {
-                // في حالة التنقل الكامل وأوفلاين تام، العودة لـ index.html
-                if (event.request.mode === 'navigate') {
-                    return caches.match('./index.html').then(r => r || caches.match('./'));
-                }
-            });
-        })
-    );
+        const cache = await caches.open(CACHE_NAME);
+        await Promise.all(responses.map(([url, response]) => cache.put(url, response)));
+        await self.skipWaiting();
+    })());
 });
 
-// ===== استقبال الرسائل من الواجهة =====
+self.addEventListener('activate', event => {
+    event.waitUntil((async () => {
+        const cacheNames = await caches.keys();
+        await Promise.all(
+            cacheNames
+                // نحذف كاشات هذا التطبيق القديمة فقط، ولا نمس كاش أي تطبيق
+                // آخر على نفس نطاق GitHub Pages.
+                .filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+                .map(name => caches.delete(name))
+        );
+        await self.clients.claim();
+    })());
+});
+
+async function matchAppCache(request) {
+    const cache = await caches.open(CACHE_NAME);
+    return cache.match(request, { ignoreSearch: true });
+}
+
+async function networkFirstMetadata(event) {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+        const response = await fetch(new Request(event.request.url, { cache: 'no-store' }));
+        if (response && response.ok) {
+            const url = new URL(event.request.url);
+            await cache.put(`./${url.pathname.split('/').pop()}`, response.clone());
+        }
+        return response;
+    } catch (error) {
+        const cached = await matchAppCache(event.request);
+        if (cached) return cached;
+        return new Response('{}', {
+            status: 200,
+            headers: { 'Content-Type': 'application/json; charset=utf-8' }
+        });
+    }
+}
+
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    if (request.method !== 'GET') return;
+
+    let url;
+    try {
+        url = new URL(request.url);
+    } catch (error) {
+        return;
+    }
+
+    // الروابط الخارجية اختيارية بطبيعتها (واتساب/سعر صرف مباشر) ولا تدخل
+    // في تشغيل التطبيق الأساسي، فلا نعترضها ولا نخزن ردودها.
+    if (url.origin !== self.location.origin) return;
+
+    if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('/notifications.json')) {
+        event.respondWith(networkFirstMetadata(event));
+        return;
+    }
+
+    // فتح التطبيق: من الكاش أولاً دائماً. التحديث يصل كنسخة كاملة عبر
+    // Service Worker جديد، ولا نخلط HTML جديداً بملفات قديمة.
+    if (request.mode === 'navigate') {
+        event.respondWith((async () => {
+            const cached = await matchAppCache(APP_SHELL);
+            if (cached) return cached;
+            try {
+                const response = await fetch(request);
+                if (response && response.ok) {
+                    const cache = await caches.open(CACHE_NAME);
+                    await cache.put(APP_SHELL, response.clone());
+                }
+                return response;
+            } catch (error) {
+                return new Response('التطبيق غير مخزن بعد على هذا الجهاز. افتحه مرة واحدة بالإنترنت ثم سيعمل أوفلاين بالكامل.', {
+                    status: 503,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                });
+            }
+        })());
+        return;
+    }
+
+    // كل ملفات التطبيق: Cache First من دون إعادة تحقق في الخلفية،
+    // حتى لا تتغير ملفات النسخة الحالية من تحتها.
+    event.respondWith((async () => {
+        const cached = await matchAppCache(request);
+        if (cached) return cached;
+
+        try {
+            const response = await fetch(request);
+            if (response && response.ok && response.type === 'basic') {
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(request, response.clone());
+            }
+            return response;
+        } catch (error) {
+            return new Response('', { status: 504, statusText: 'Offline resource unavailable' });
+        }
+    })());
+});
+
 self.addEventListener('message', event => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
-        console.log(`[SW v${APP_VERSION}] ⏭️ تنفيذ أمر SKIP_WAITING فوراً`);
         self.skipWaiting();
     }
 });

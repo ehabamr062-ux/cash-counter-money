@@ -4674,7 +4674,7 @@ const history = indexedHistory();
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.4.9';
+        const CURRENT_APP_VERSION = '6.5.0';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {
