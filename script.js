@@ -1378,7 +1378,11 @@ window.AppStorage.initSync();
                         <span class="vault-history-status">${escapeHtml(item.statusLabel || '')}</span>
                     </div>
                     <div class="history-actions vault-history-actions">
-                        <button class="vault-open-btn" title="فتح سحب من الخزنة"><i class="fas fa-vault"></i></button>
+                        <button class="vault-history-btn" data-vault-history-action="print" title="طباعة"><i class="fas fa-print"></i></button>
+                        <button class="vault-history-btn" data-vault-history-action="view" title="عرض التفاصيل"><i class="fas fa-eye"></i></button>
+                        <button class="vault-history-btn vault-whatsapp-btn" data-vault-history-action="whatsapp" title="مشاركة عبر واتساب"><i class="fab fa-whatsapp"></i></button>
+                        <button class="vault-history-btn" data-vault-history-action="edit" title="${item.canModify ? 'تعديل' : 'التعديل بعد الاعتماد للمدير بس'}" ${item.canModify ? '' : 'disabled'}><i class="fas fa-edit"></i></button>
+                        <button class="vault-history-btn vault-delete-btn" data-vault-history-action="delete" title="${item.canModify ? 'حذف' : 'الحذف بعد الاعتماد للمدير بس'}" ${item.canModify ? '' : 'disabled'}><i class="fas fa-trash-alt"></i></button>
                     </div>`;
                 return listItem;
             }
@@ -1426,7 +1430,7 @@ window.AppStorage.initSync();
 
                 const li = btn.closest('li');
                 if (!li || !li.dataset.id) return;
-                if (btn.classList.contains('vault-open-btn')) { handleBottomNav('vault', null); return; }
+                if (btn.dataset.vaultHistoryAction) { window.CashVault?.action?.(btn.dataset.vaultHistoryAction, li.dataset.id); return; }
                 const id = parseInt(li.dataset.id);
 
                 if (btn.classList.contains('receipt-btn-history')) {
@@ -4710,7 +4714,7 @@ const history = indexedHistory();
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.6.1';
+        const CURRENT_APP_VERSION = '6.6.2';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {

@@ -139,9 +139,126 @@ function touch(session){
  session.syncState='pending';
 }
 
+function signed(v){return (Number(v)>0?'+':'')+fmt(v)}
+function dateTime(v){const d=new Date(v);return Number.isNaN(d.getTime())?String(v||''):d.toLocaleString('ar-EG')}
+function canModifySession(session){return session?.status!=='reviewed'||isManager()}
+function recalcReview(session){
+ if(!session||session.status!=='reviewed'||!session.review)return;
+ const t=totals(session);
+ session.review.expectedRemaining=Math.round(t.expected*100)/100;
+ session.review.difference=Math.round((session.review.countedAmount-t.expected)*100)/100;
+}
+function findContext(movementId){
+ const id=String(movementId||'');
+ if(id.startsWith('vault-withdrawal:')){
+  const rest=id.slice('vault-withdrawal:'.length);
+  const split=rest.lastIndexOf(':'); if(split<1)return null;
+  const session=vault.sessions.find(x=>x.id===rest.slice(0,split));
+  const withdrawal=session?.withdrawals.find(w=>w.id===rest.slice(split+1)&&!w.deletedAt);
+  return session&&withdrawal?{kind:'withdrawal',session,withdrawal}:null;
+ }
+ if(id.startsWith('vault-review:')){
+  const session=vault.sessions.find(x=>x.id===id.slice('vault-review:'.length));
+  return session?.status==='reviewed'&&session.review?{kind:'review',session}:null;
+ }
+ return null;
+}
+function countsLines(w,code){
+ return Object.entries(w.counts||{}).sort((a,b)=>Number(b[0])-Number(a[0])).map(([value,count])=>`${count} × ${value} ${currencyNames[code]} = ${fmt(Number(value)*Number(count))} ${currencyNames[code]}`);
+}
+function detailSections(ctx){
+ const {session}=ctx,code=session.currency,unit=currencyNames[code],t=totals(session);
+ const people=t.byPerson.length?t.byPerson.map(r=>`${r.person}: ${fmt(r.total)} ${unit} (${r.count} ${r.count===1?'سحبة':'سحبات'})`):['لا يوجد سحب مسجل'];
+ if(ctx.kind==='withdrawal'){
+  const w=ctx.withdrawal;
+  const method=w.mode==='categories'?['بالفئات',...countsLines(w,code),`إجمالي الأوراق: ${Object.values(w.counts||{}).reduce((a,b)=>a+Number(b||0),0)}`]:['مبلغ مباشر',`المبلغ المدخل: ${fmt(w.directAmount)} ${unit}`];
+  const sections=[
+   {title:'بيانات السحب',lines:[`مين خد: ${w.person}`,`المبلغ: ${fmt(w.amount)} ${unit}`,`السبب / الطلبية: ${w.reason||'من غير سبب مكتوب'}`,`التاريخ والوقت: ${dateTime(w.createdAt)}`,`الحالة: ${w.status==='reviewed'?'تمت مراجعة المدير ✅':'لسه للمراجعة ⏳'}`,`العهدة: ${session.profileName||'العهدة الرئيسية'}`]},
+   {title:'طريقة السحب',lines:method}
+  ];
+  if(canSeeRemaining())sections.push(
+   {title:'ملخص الخزنة',lines:[`بداية الخزنة: ${fmt(session.openingAmount)} ${unit}`,`إجمالي السحب: ${fmt(t.withdrawn)} ${unit}`,`المتبقي المتوقع: ${fmt(t.expected)} ${unit}`]},
+   {title:'كل واحد سحب كام؟',lines:people}
+  );else sections.push({title:'ملخص الخزنة',lines:['المتبقي المتوقع يظهر للمدير بس 🔒']});
+  return sections;
+ }
+ const r=session.review,d=r.difference;
+ const diffLabel=Math.abs(d)<.01?'مطابق ✅':d>0?`زيادة ${signed(d)} ${unit} 🟢`:`ناقص ${fmt(Math.abs(d))} ${unit} 🔴`;
+ const withdrawals=t.active.length?t.active.map(w=>`${w.person} — ${fmt(w.amount)} ${unit} — ${w.reason||'من غير سبب مكتوب'} — ${w.status==='reviewed'?'تمت مراجعته ✅':'لسه للمراجعة ⏳'}`):['لا يوجد سحب مسجل'];
+ return [
+  {title:'بيانات المراجعة',lines:[`المراجع: ${r.reviewer||'المدير'}`,`تاريخ المراجعة: ${dateTime(r.reviewedAt)}`,`العهدة: ${session.profileName||'العهدة الرئيسية'}`,`الحالة: تمت مراجعة المدير ✅`]},
+  {title:'حساب الخزنة',lines:[`بداية الخزنة: ${fmt(session.openingAmount)} ${unit}`,`إجمالي السحب: ${fmt(t.withdrawn)} ${unit}`,`المفروض يفضل: ${fmt(r.expectedRemaining)} ${unit}`,`اللي اتعد في الدرج: ${fmt(r.countedAmount)} ${unit}`,`الفرق: ${diffLabel}`]},
+  {title:'كل واحد سحب كام؟',lines:people},
+  {title:'تفاصيل السحبات',lines:withdrawals}
+ ];
+}
+function whatsappMessage(ctx){
+ if(!ctx)return '';
+ const title=ctx.kind==='review'?'👑 *مراجعة مدير الخزنة*':'🏦 *سحب من الخزنة*';
+ const clean=v=>String(v??'').replace(/[*_`~]/g,'');
+ const body=detailSections(ctx).map(section=>[
+  `*${clean(section.title)}*`,
+  ...section.lines.map(line=>`• ${clean(line)}`)
+ ].join('\n')).join('\n\n━━━━━━━━━━━━━━\n\n');
+ return `${title}\n━━━━━━━━━━━━━━\n\n${body}\n\n━━━━━━━━━━━━━━\n⚡ حاسبة النقدية الذكية Pro`;
+}
+function detailHtml(ctx){
+ return `<div style="direction:rtl;text-align:right;line-height:1.8">${detailSections(ctx).map(section=>`<section style="padding:10px 0;border-bottom:2px solid var(--border-color,#ddd)"><h3 style="margin:0 0 8px">${esc(section.title)}</h3>${section.lines.map(line=>`<div style="padding:3px 0">• ${esc(line)}</div>`).join('')}</section>`).join('')}</div>`;
+}
+async function viewMovement(ctx){
+ await Swal.fire({title:ctx.kind==='review'?'👑 تفاصيل مراجعة مدير الخزنة':'🏦 تفاصيل سحب من الخزنة',html:detailHtml(ctx),confirmButtonText:'تمام',width:'min(94vw,560px)'});
+}
+function shareMovement(ctx){
+ window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(whatsappMessage(ctx)),'_blank');
+}
+function printMovement(ctx){
+ const title=ctx.kind==='review'?'مراجعة مدير الخزنة':'سحب من الخزنة';
+ const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:80mm auto;margin:4mm}body{font-family:Arial,sans-serif;color:#000;width:72mm;margin:0 auto;font-size:14px;line-height:1.7}h1{font-size:20px;text-align:center;margin:0 0 4px}.sub{text-align:center;border-bottom:2px dashed #000;padding-bottom:8px;margin-bottom:8px}section{border-bottom:1px dashed #555;padding:8px 0}h2{font-size:16px;margin:0 0 5px}.line{padding:2px 0;overflow-wrap:anywhere}.foot{text-align:center;padding-top:10px;font-weight:bold}</style></head><body><h1>${ctx.kind==='review'?'👑':'🏦'} ${esc(title)}</h1><div class="sub">حاسبة النقدية الذكية Pro</div>${detailSections(ctx).map(section=>`<section><h2>${esc(section.title)}</h2>${section.lines.map(line=>`<div class="line">• ${esc(line)}</div>`).join('')}</section>`).join('')}<div class="foot">━━━━━━━━━━━━━━<br>تمت الطباعة من حاسبة النقدية</div></body></html>`;
+ const iframe=document.createElement('iframe');
+ iframe.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+ document.body.appendChild(iframe);
+ const doc=iframe.contentWindow.document;doc.open();doc.write(html);doc.close();
+ setTimeout(()=>{iframe.contentWindow.focus();iframe.contentWindow.print();setTimeout(()=>iframe.remove(),1000)},150);
+}
+async function editReview(ctx){
+ if(!isManager())return Swal.fire('صلاحية مدير','تعديل مراجعة معتمدة للمدير بس.','warning');
+ const result=await Swal.fire({title:'تعديل مراجعة مدير الخزنة',input:'number',inputLabel:'اللي اتعد فعلاً في الدرج',inputValue:ctx.session.review.countedAmount,inputAttributes:{min:0,step:'0.01',inputmode:'decimal'},showCancelButton:true,confirmButtonText:'حفظ التعديل',cancelButtonText:'إلغاء',inputValidator:v=>v===''||Number(v)<0?'اكتب مبلغ صحيح':undefined});
+ if(!result.isConfirmed)return;
+ ctx.session.review.countedAmount=money(result.value);
+ ctx.session.review.reviewedAt=new Date().toISOString();
+ ctx.session.review.reviewer=S.getItem('userName')||ctx.session.review.reviewer||'المدير';
+ recalcReview(ctx.session);touch(ctx.session);persist('vault-review-edit');renderVault();toast('تم تعديل مراجعة الخزنة');
+}
+async function deleteReview(ctx){
+ if(!isManager())return Swal.fire('صلاحية مدير','حذف مراجعة معتمدة للمدير بس.','warning');
+ const result=await Swal.fire({title:'حذف مراجعة مدير الخزنة؟',text:'اليوم هيرجع مفتوح، وكل السحبات هترجع لسه للمراجعة. السحبات نفسها مش هتتمسح.',icon:'warning',showCancelButton:true,confirmButtonText:'حذف المراجعة',cancelButtonText:'إلغاء'});
+ if(!result.isConfirmed)return;
+ ctx.session.status='open';ctx.session.review=null;
+ ctx.session.withdrawals.forEach(w=>{if(!w.deletedAt){w.status='pending';w.updatedAt=new Date().toISOString();w.revision++;w.syncState='pending'}});
+ touch(ctx.session);persist('vault-review-delete');renderVault();toast('اتحذفت المراجعة ورجع اليوم مفتوح');
+}
+async function movementAction(action,movementId){
+ const ctx=findContext(movementId);
+ if(!ctx)return Swal.fire('الحركة مش موجودة','ممكن تكون اتحذفت أو اتغيرت. حدّث السجل وحاول تاني.','warning');
+ if(action==='view')return viewMovement(ctx);
+ if(action==='whatsapp')return shareMovement(ctx);
+ if(action==='print')return printMovement(ctx);
+ if(action==='edit'){
+  if(!canModifySession(ctx.session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والتعديل بعده للمدير بس.','warning');
+  if(ctx.kind==='review')return editReview(ctx);
+  window.handleBottomNav?.('vault',null);
+  return openEditor(ctx.withdrawal,ctx.session);
+ }
+ if(action==='delete'){
+  if(!canModifySession(ctx.session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والحذف بعده للمدير بس.','warning');
+  if(ctx.kind==='review')return deleteReview(ctx);
+  return deleteWithdrawal(ctx.withdrawal.id,ctx.session.id);
+ }
+}
+
 function renderDenominations(){
  const list=$('vault-denominations');if(!list||!draft)return;
- const code=currency();
+ const code=draft.currencyCode||currency();
  list.innerHTML=denominations[code].map(value=>`<div class="vault-denomination-row">
   <div class="vault-denomination-value">${code==='egp'?`<img src="assets/denominations/${value}.svg" alt="فئة ${value} جنيه" loading="lazy" decoding="async">`:''}<strong>${value}</strong><small>${currencyNames[code]}</small></div>
   <label><span>العدد</span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${draft.counts[String(value)]||''}" data-vault-value="${value}" aria-label="عدد فئة ${value}"></label>
@@ -159,13 +276,13 @@ function readDraft(){
   const n=Math.max(0,Math.floor(Number(input.value)||0));
   if(n)draft.counts[input.dataset.vaultValue]=n;
  });
- draft.amount=amountOf(draft,currency());
+ draft.amount=amountOf(draft,draft.currencyCode||currency());
  return draft;
 }
 function updateDraftTotal(){
  if(!draft)return;
  readDraft();
- if($('vault-draft-total'))$('vault-draft-total').textContent=`${fmt(draft.amount)} ${currencyNames[currency()]}`;
+ if($('vault-draft-total'))$('vault-draft-total').textContent=`${fmt(draft.amount)} ${currencyNames[draft.currencyCode||currency()]}`;
  document.querySelectorAll('[data-vault-row-total]').forEach(el=>{
   const value=Number(el.dataset.vaultRowTotal);
   const count=Math.max(0,Math.floor(Number(draft.counts[String(value)])||0));
@@ -180,7 +297,7 @@ function renderEditor(){
  $('vault-person').value=draft.person||'';
  $('vault-reason').value=draft.reason||'';
  $('vault-direct-amount').value=draft.directAmount||'';
- $('vault-direct-currency').textContent=currencyNames[currency()];
+ $('vault-direct-currency').textContent=currencyNames[draft.currencyCode||currency()];
  $('vault-mode-direct').classList.toggle('active',draft.mode==='direct');
  $('vault-mode-categories').classList.toggle('active',draft.mode==='categories');
  $('vault-direct-panel').hidden=draft.mode!=='direct';
@@ -241,9 +358,9 @@ function updateReviewDifference(){
  el.textContent=$('vault-counted')?.value===''?'' : Math.abs(diff)<.01?'✅ مطابق للمتبقي المتوقع':diff>0?`🟢 زيادة ${fmt(diff)} ${currencyNames[currency()]}`:`🔴 ناقص ${fmt(Math.abs(diff))} ${currencyNames[currency()]}`;
  el.className='vault-review-diff '+(Math.abs(diff)<.01?'match':diff>0?'surplus':'deficit');
 }
-function openEditor(item){
+function openEditor(item,session=currentSession(false)){
  const now=new Date().toISOString();
- draft=item?{...JSON.parse(JSON.stringify(item)),isNew:false}:{id:uid('withdrawal'),person:'',reason:'',mode:'categories',directAmount:0,counts:{},amount:0,status:'pending',createdAt:now,updatedAt:now,revision:1,deviceId,syncState:'pending',deletedAt:null,isNew:true};
+ draft=item?{...JSON.parse(JSON.stringify(item)),isNew:false,sessionId:session?.id||null,currencyCode:session?.currency||currency()}:{id:uid('withdrawal'),person:'',reason:'',mode:'categories',directAmount:0,counts:{},amount:0,status:'pending',createdAt:now,updatedAt:now,revision:1,deviceId,syncState:'pending',deletedAt:null,isNew:true,sessionId:session?.id||null,currencyCode:session?.currency||currency()};
  renderVault();
  setTimeout(()=>{$('vault-editor')?.scrollIntoView({behavior:'smooth',block:'start'});$('vault-person')?.focus({preventScroll:true})},30);
 }
@@ -260,22 +377,25 @@ function saveWithdrawal(){
  readDraft();
  if(!draft.person){Swal.fire('مين اللي خد؟','اكتب اسم الشخص اللي سحب الفلوس.','warning');$('vault-person')?.focus();return}
  if(!(draft.amount>0)){Swal.fire('المبلغ ناقص','اكتب المبلغ أو عدّ الفئات.','warning');return}
- const session=currentSession(true);
+ const session=draft.sessionId?vault.sessions.find(x=>x.id===draft.sessionId):currentSession(true);
+ if(!session)return Swal.fire('اليوم مش موجود','ممكن يكون اتحذف أو اتغير.','warning');
+ if(!canModifySession(session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والتعديل بعده للمدير بس.','warning');
  const now=new Date().toISOString();
- const clean=cleanWithdrawal(currency(),{...draft,updatedAt:now,revision:(Number(draft.revision)||1)+(draft.isNew?0:1),deviceId,syncState:'pending',status:'pending',deletedAt:null});
+ const clean=cleanWithdrawal(session.currency,{...draft,updatedAt:now,revision:(Number(draft.revision)||1)+(draft.isNew?0:1),deviceId,syncState:'pending',status:session.status==='reviewed'?'reviewed':'pending',deletedAt:null});
  const index=session.withdrawals.findIndex(w=>w.id===clean.id);
  if(index>=0)session.withdrawals[index]=clean;else session.withdrawals.push(clean);
- touch(session);draft=null;persist();renderVault();window.playSound?.('save');toast('اتسجل السحب، ولسه للمراجعة');
+ recalcReview(session);touch(session);draft=null;persist(session.status==='reviewed'?'vault-reviewed-withdrawal-edit':'vault-withdrawals');renderVault();window.playSound?.('save');toast(session.status==='reviewed'?'اتعدل السحب واتحدثت مراجعة المدير':'اتسجل السحب، ولسه للمراجعة');
  window.scrollTo({top:0,behavior:'smooth'});
 }
-async function deleteWithdrawal(id){
- const session=currentSession(false);if(!session)return;
+async function deleteWithdrawal(id,sessionId=null){
+ const session=sessionId?vault.sessions.find(x=>x.id===sessionId):currentSession(false);if(!session)return;
+ if(!canModifySession(session))return Swal.fire('صلاحية مدير','السحب ده اتراجع واعتمد، والحذف بعده للمدير بس.','warning');
  const item=session.withdrawals.find(w=>w.id===id&&!w.deletedAt);if(!item)return;
- const result=await Swal.fire({title:'حذف سحب '+item.person+'؟',text:`المبلغ ${fmt(item.amount)} ${currencyNames[currency()]}. الحذف هيتسجل للمزامنة بعدين ومش هيتمسح من النسخة الاحتياطية فوراً.`,icon:'warning',showCancelButton:true,confirmButtonText:'حذف',cancelButtonText:'إلغاء'});
+ const result=await Swal.fire({title:'حذف سحب '+item.person+'؟',text:`المبلغ ${fmt(item.amount)} ${currencyNames[session.currency]}.${session.status==='reviewed'?' مراجعة المدير هتتحدث تلقائياً بعد الحذف.':''} الحذف هيتسجل للمزامنة بعدين ومش هيتمسح من النسخة الاحتياطية فوراً.`,icon:'warning',showCancelButton:true,confirmButtonText:'حذف',cancelButtonText:'إلغاء'});
  if(!result.isConfirmed)return;
  item.deletedAt=new Date().toISOString();item.updatedAt=item.deletedAt;item.revision++;item.syncState='pending';
  if(draft?.id===id)draft=null;
- touch(session);persist();renderVault();toast('تم حذف السحب');
+ recalcReview(session);touch(session);persist(session.status==='reviewed'?'vault-reviewed-withdrawal-delete':'vault-withdrawals');renderVault();toast('تم حذف السحب');
 }
 async function reviewSession(){
  if(!isManager())return Swal.fire('صلاحية مدير','مراجعة آخر اليوم للمدير بس.','warning');
@@ -321,7 +441,7 @@ function movements(options={}){
     simpleDate,timestamp:new Date(w.createdAt).toLocaleString('ar-EG'),createdAt:w.createdAt,updatedAt:w.updatedAt,
     total:-w.amount,amount:w.amount,totalPapers:Object.values(w.counts||{}).reduce((a,b)=>a+Number(b||0),0),
     details:w.counts||{},note:`سحب من الخزنة — ${w.person}${w.reason?' — '+w.reason:''}`,
-    person:w.person,reason:w.reason,status:w.status,sessionId:session.id,withdrawalId:w.id,
+    person:w.person,reason:w.reason,status:w.status,sessionId:session.id,withdrawalId:w.id,mode:w.mode,directAmount:w.directAmount,counts:w.counts,sessionStatus:session.status,canModify:canModifySession(session),openingAmount:session.openingAmount,totalWithdrawn:totals(session).withdrawn,expectedRemaining:totals(session).expected,byPerson:totals(session).byPerson,
     statusLabel:w.status==='reviewed'?'تمت مراجعة المدير ✅':'لسه للمراجعة ⏳'
    });
   });
@@ -333,7 +453,7 @@ function movements(options={}){
     simpleDate:session.date,timestamp:new Date(session.review.reviewedAt).toLocaleString('ar-EG'),createdAt:session.review.reviewedAt,updatedAt:session.updatedAt,
     total:0,amount:0,totalPapers:0,details:{},
     note:`مراجعة مدير الخزنة — بداية ${fmt(session.openingAmount)}، سحب ${fmt(t.withdrawn)}، مفروض ${fmt(session.review.expectedRemaining)}، اتعد ${fmt(session.review.countedAmount)}، فرق ${session.review.difference>0?'+':''}${fmt(session.review.difference)}`,
-    person:session.review.reviewer,reason:'مراجعة آخر اليوم',status:'reviewed',sessionId:session.id,
+    person:session.review.reviewer,reason:'مراجعة آخر اليوم',status:'reviewed',sessionId:session.id,sessionStatus:session.status,canModify:isManager(),byPerson:t.byPerson,withdrawals:t.active.map(w=>({person:w.person,reason:w.reason,amount:w.amount,status:w.status,mode:w.mode,counts:w.counts})),
     statusLabel:'مراجعة مدير ✅',review:{...session.review,openingAmount:session.openingAmount,totalWithdrawn:t.withdrawn}
    });
   }
@@ -411,7 +531,7 @@ function inject(){
    const item=currentSession(false)?.withdrawals.find(w=>w.id===id&&!w.deletedAt);
    if(!item)return;
    if(btn.dataset.vaultAction==='edit')openEditor(item);
-   else if(btn.dataset.vaultAction==='delete')deleteWithdrawal(id);
+   else if(btn.dataset.vaultAction==='delete')deleteWithdrawal(id,currentSession(false)?.id);
   });
   $('currency-select')?.addEventListener('change',()=>setTimeout(()=>{draft=null;renderVault()},0));
   document.addEventListener('cash-profile-changed',()=>{draft=null;renderVault()});
@@ -442,6 +562,8 @@ window.CashVault={
  totals:()=>totals(currentSession(false)),
  data:()=>cleanVault(vault),
  movements,
+ action:movementAction,
+ whatsappMessage:movementId=>whatsappMessage(findContext(movementId)),
  backupExtra:()=>({vaultWithdrawals:cleanVault(vault)}),
  restoreExtra:(x,mode='replace')=>{
   if(!x?.vaultWithdrawals)return;
