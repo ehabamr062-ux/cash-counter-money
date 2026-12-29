@@ -2,13 +2,16 @@
   "appName": "حاسبة النقدية الذكية Pro",
   "shortName": "حاسبة النقدية",
   "appId": "com.cashcalc.smartpro",
-  "version": "6.8.0",
-  "versionCode": 680,
+  "version": "6.8.1",
+  "versionCode": 681,
   "releaseDate": "2026-12-29",
-  "releaseType": "V6.8.0",
+  "releaseType": "V6.8.1",
   "developer": "عمرو إيهاب",
   "description": "حاسبة نقدية خفيفة مع سجل يومي وإيصال حراري وتقرير واتساب، وتشتغل أوفلاين.",
   "latestChanges": [
+    "أزرار حفظ يومية ومشاركة ونسخ وتصفير رجعت لمكانها الأصلي ومش هتغطي الفئات.",
+    "وضع الكاشير السريع بيكبر الأزرار والخانات بس، من غير شريط عائم.",
+    "مراجعة العناصر العائمة وحجز مساحة للتبويبات السفلية حتى آخر المحتوى يظهر كاملاً.",
     "المزامنة بقت بكود المحل بس، من غير إيميل ولا كلمة سر.",
     "المدير يعمل محل ويطلع كود وQR للكاشير، والكاشير يدخل الكود أو يمسح QR بالكاميرا.",
     "الاسم بييجي من إعدادات الجهاز أو اختيار بسيط داخل قسم المزامنة.",
@@ -22,7 +25,7 @@
       "iOS (Safari WebApp)",
       "Desktop (Chrome / Edge / Windows PWA)"
     ],
-    "offlineSupport": "100% Offline with Service Worker v6.8.0",
+    "offlineSupport": "100% Offline with Service Worker v6.8.1",
     "storageEngine": "IndexedDB + Persistent Storage Engine"
   }
 }

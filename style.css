@@ -6333,3 +6333,38 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
   #settings-menu .account-serial-row{flex-wrap:wrap!important}
   #settings-menu .serial-copy-btn{width:100%!important}
 }
+
+/* 6.8.1 — Main actions stay in their original place in the page flow.
+   Cashier mode only enlarges controls; it must not float actions/total over denominations. */
+.actions,
+body.cashier-mode .actions{
+  position:static!important;
+  inset:auto!important;
+  z-index:auto!important;
+  transform:none!important;
+}
+body.cashier-mode .actions{
+  background:transparent!important;
+  padding:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+body.cashier-mode #total-display{
+  position:relative!important;
+  top:auto!important;
+  z-index:auto!important;
+}
+/* Reserve room for the fixed bottom tabs so the last content is never hidden. */
+body{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}
+/* Temporary status messages sit above the tabs and never block taps. */
+#autosave-indicator{
+  bottom:calc(88px + env(safe-area-inset-bottom))!important;
+  max-width:calc(100vw - 24px)!important;
+  pointer-events:none!important;
+}
+.undo-toast-bar{
+  bottom:calc(88px + env(safe-area-inset-bottom))!important;
+  max-width:calc(100vw - 24px)!important;
+  box-sizing:border-box!important;
+  white-space:normal!important;
+}

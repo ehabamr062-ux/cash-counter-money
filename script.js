@@ -5001,7 +5001,7 @@ ${diffIcon} *الفارق:* ${diff >= 0 ? '+' : ''}${diff.toLocaleString('ar-EG'
                     badge = document.createElement('div');
                     badge.id = 'offline-badge';
                     badge.innerHTML = '<i class="fas fa-wifi"></i> وضع Offline';
-                    badge.style.cssText = 'position:fixed; bottom:75px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg,#B8860B,#FFD700); color:#000; padding:6px 16px; border-radius:20px; font-size:0.8em; z-index:9999; font-weight:800; box-shadow: 0 4px 15px rgba(255,215,0,0.4);';
+                    badge.style.cssText = 'position:fixed; bottom:calc(88px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); max-width:calc(100vw - 24px); pointer-events:none; background:linear-gradient(135deg,#B8860B,#FFD700); color:#000; padding:6px 16px; border-radius:20px; font-size:0.8em; z-index:999; font-weight:800; box-shadow: 0 4px 15px rgba(255,215,0,0.4);';
                     document.body.appendChild(badge);
                 }
             } else {
