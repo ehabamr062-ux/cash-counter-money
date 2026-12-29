@@ -2,13 +2,14 @@
   "appName": "حاسبة النقدية الذكية Pro",
   "shortName": "حاسبة النقدية",
   "appId": "com.cashcalc.smartpro",
-  "version": "6.1.0",
-  "versionCode": 610,
+  "version": "6.4.0",
+  "versionCode": 640,
   "releaseDate": "2026-10-22",
   "releaseType": "Official Major Release (V6.1.0)",
   "developer": "عمرو إيهاب",
   "description": "حاسبة نقدية ذكية موحدة مع سجلات يومية، إيصال كاشير حراري، مركز إشعارات سحابي، تقرير واتساب الوردية الفوري، ونظام التراجع الذكي 100% Offline",
   "latestChanges": [
+    "تحديث سريع وآمن مع الحفاظ على البيانات.",
     "اعتماد الشعار الملكي الذهبي الفخم (3D Royal Gold) لجميع مقاسات التطبيق والهواتف.",
     "إضافة خاصية تثبيت التحديث الشامل على الشاشة الرئيسية مباشرة.",
     "توحيد رقم الإصدار الشامل V6.1.0 لكافة الأجهزة والأنظمة.",
@@ -20,7 +21,11 @@
     "ضبط مسافات الأيقونات في الملف الشخصي وإلغاء أي تداخل للنصوص تماماً."
   ],
   "compatibility": {
-    "platforms": ["Android (PWA / APK)", "iOS (Safari WebApp)", "Desktop (Chrome / Edge / Windows PWA)"],
+    "platforms": [
+      "Android (PWA / APK)",
+      "iOS (Safari WebApp)",
+      "Desktop (Chrome / Edge / Windows PWA)"
+    ],
     "offlineSupport": "100% Offline with Service Worker v6.1.0",
     "storageEngine": "IndexedDB + Persistent Storage Engine"
   }

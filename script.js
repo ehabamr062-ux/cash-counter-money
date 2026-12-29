@@ -556,6 +556,10 @@ window.AppStorage.initSync();
             }
         }
 
+        const _libs={};function loadLib(src){return _libs[src]||(_libs[src]=new Promise((res,rej)=>{const el=document.createElement('script');el.src=src;el.onload=res;el.onerror=rej;document.head.appendChild(el);}));}
+        function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+        async function hashPassword(pw){const data=new TextEncoder().encode('cash-counter:'+pw);const buf=await crypto.subtle.digest('SHA-256',data);return 'sha256:'+[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+        async function verifyPassword(pw){const stored=(AppStorage.getItem('appPassword')||'').trim();if(!stored)return false;if(stored.startsWith('sha256:'))return stored===await hashPassword(pw.trim());const ok=pw.trim()===stored;if(ok)AppStorage.setItem('appPassword',await hashPassword(pw.trim()));return ok;}
         // --- ⚡ 1. وظائف الرزم السريعة وتصفير الصف الفردي (Bundles & Row Clear) ⚡ ---
         window.addBundleToRow = function (btn, countToAdd = 100) {
             const row = btn.closest('.note-row');
@@ -906,8 +910,8 @@ window.AppStorage.initSync();
             for (let i = 0; i < inputs.length; i++) {
                 const input = inputs[i];
                 const value = parseFloat(input.getAttribute('data-value'));
-                const count = parseInt(input.value) || 0;
-                const rowTotal = value * count;
+                const count = Math.max(0, parseInt(input.value) || 0);
+                const rowTotal = Math.round(value * 100) * count / 100;
                 physicalTotal += rowTotal;
                 totalPapers += count;
                 const rowTotalElementId = `total-${value.toString().replace('.', '-')}`;
@@ -918,8 +922,8 @@ window.AppStorage.initSync();
             }
 
             // إضافة الخزينة الرقمية
-            const vodafone = parseFloat(document.getElementById('vodafone-cash').value) || 0;
-            const instapay = parseFloat(document.getElementById('instapay').value) || 0;
+            const vodafone = Math.max(0, parseFloat(document.getElementById('vodafone-cash').value) || 0);
+            const instapay = Math.max(0, parseFloat(document.getElementById('instapay').value) || 0);
             const digitalTotal = vodafone + instapay;
             const grandTotal = physicalTotal + digitalTotal;
 
@@ -942,7 +946,7 @@ window.AppStorage.initSync();
             // Calculate equivalent in EGP
             const currentCurrency = document.getElementById('currency-select').value;
             if (currentCurrency !== 'egp') {
-                const rate = parseFloat(document.getElementById('exchange-rate').value) || 1;
+                const rate = Math.max(0, parseFloat(document.getElementById('exchange-rate').value) || 1) || 1;
                 const equivalent = grandTotal * rate;
                 document.getElementById('equivalent').textContent = ` (${equivalent.toFixed(2)} جنيه مصري)`;
             } else {
@@ -953,7 +957,7 @@ window.AppStorage.initSync();
             updateTafqeet(grandTotal);
 
             // تحديث مطابقة العهدة المباشرة
-            updateCustodyReconciliation(grandTotal);
+            updateCustodyReconciliation(grandTotal); window.CashFeatures?.varianceAlert(grandTotal,parseFloat(document.getElementById('quick-system-target')?.value||AppStorage.getItem('systemTotal')||0));
 
             // حفظ المدخلات تلقائيًا بتأخير ذكي لمنع ثقل الكتابة وتوفير المعالج
             debouncedSaveInputs(400);
@@ -1072,7 +1076,7 @@ window.AppStorage.initSync();
             document.querySelectorAll('.cash-input').forEach(input => {
                 const val = input.value ? input.value.trim() : '';
                 if (val && val !== '0') {
-                    inputs[input.id] = val;
+                    inputs[input.dataset.value || input.id] = val;
                 }
             });
             const vf = document.getElementById('vodafone-cash')?.value ? document.getElementById('vodafone-cash').value.trim() : '';
@@ -1114,9 +1118,9 @@ window.AppStorage.initSync();
 
         function restoreClearedSnapshot() {
             if (!lastClearedSnapshot) return;
-            Object.keys(lastClearedSnapshot.inputs).forEach(id => {
-                const input = document.getElementById(id);
-                if (input) input.value = lastClearedSnapshot.inputs[id];
+            document.querySelectorAll('.cash-input').forEach(input => {
+                const key = input.dataset.value || input.id;
+                if (Object.prototype.hasOwnProperty.call(lastClearedSnapshot.inputs, key)) input.value = lastClearedSnapshot.inputs[key];
             });
             if (document.getElementById('vodafone-cash')) {
                 document.getElementById('vodafone-cash').value = lastClearedSnapshot.vf;
@@ -1272,22 +1276,7 @@ window.AppStorage.initSync();
             }
 
             // 3. التصفية حسب البحث
-            if (searchTerm) {
-                const searchLower = searchTerm.toLowerCase();
-                historyToDisplay = historyToDisplay.filter(item => {
-                    return item.timestamp.toLowerCase().includes(searchLower) ||
-                        item.total.toString().includes(searchTerm) ||
-                        (item.note && item.note.toLowerCase().includes(searchLower)) ||
-                        Object.keys(item.details).some(key => {
-                            const count = item.details[key];
-                            const value = parseFloat(key);
-                            const rowTotal = (value * count).toFixed(2);
-                            return count.toString().includes(searchTerm) ||
-                                value.toString().includes(searchTerm) ||
-                                rowTotal.includes(searchTerm);
-                        });
-                });
-            }
+            historyToDisplay = historyToDisplay.filter(item => window.CashFeatures ? window.CashFeatures.matchesRecord(item, searchTerm) : true);
 
             const totalSum = historyToDisplay.reduce((sum, item) => sum + item.total, 0);
             const summaryDiv = document.getElementById('history-summary');
@@ -1365,10 +1354,10 @@ window.AppStorage.initSync();
             listItem.innerHTML = `
                 ${badgeHtml}
                 <div class="history-info">
-                    <span class="history-date">${item.timestamp}</span>
+                    <span class="history-date">${escapeHtml(item.timestamp)}</span>
                     <span class="history-amount">${item.total.toFixed(2)}</span>
                     <span class="history-papers" style="font-size: 0.85em; color: var(--gold-light); font-weight: bold; margin-right: 10px;">📄 ${item.totalPapers || 0}</span>
-                    ${item.note ? `<span class="history-note" style="font-size: 0.8em; color: #6c757d; display: block;">${item.note.length > 30 ? item.note.substring(0, 30) + '...' : item.note}</span>` : ''}
+                    ${item.profileName ? `<span class="history-profile-badge">🏪 ${escapeHtml(item.profileName)}</span>` : ''}${item.systemTotal > 0 ? `<span class="history-variance-badge ${Math.abs(item.total-item.systemTotal)<0.01?'match':item.total>item.systemTotal?'surplus':'deficit'}">${Math.abs(item.total-item.systemTotal)<0.01?'مطابق ✅':item.total>item.systemTotal?'زيادة +'+(item.total-item.systemTotal).toFixed(2):'عجز '+(item.total-item.systemTotal).toFixed(2)}</span>` : ''}${item.note ? `<span class="history-note" style="font-size: 0.8em; color: #6c757d; display: block;">${item.note.length > 30 ? escapeHtml(item.note.substring(0, 30)) + '...' : escapeHtml(item.note)}</span>` : ''}
                 </div>
                 <div class="history-center-status">
                     ${digitalBadges}
@@ -1706,14 +1695,14 @@ window.AppStorage.initSync();
 
             const recCurrency = record.currency || currencySymbol;
             const detailsText = formatDetailsToText(record.details);
-            let message = `*📊 سجل النقدية (${record.timestamp})*\n\n*الإجمالي:* ${record.total.toFixed(2)} ${recCurrency}\n*📄 عدد الأوراق:* ${record.totalPapers || 0}\n\n*التفاصيل:*\n${detailsText}${record.note ? `\n\n*ملاحظة:* ${record.note}` : ''}`;
+            let message = `*📊 سجل النقدية (${record.timestamp})*\n\n*الإجمالي:* ${record.total.toFixed(2)} ${recCurrency}\n*📄 عدد الأوراق:* ${record.totalPapers || 0}\n\n*التفاصيل:*\n${detailsText}${record.note ? `\n\n*ملاحظة:* ${escapeHtml(record.note)}` : ''}`;
 
             if (record.vodafone > 0) message += `\n\n📱 *فودافون كاش:* ${record.vodafone}`;
             if (record.instapay > 0) message += `\n📱 *إنستا باي:* ${record.instapay}`;
 
             const userName = AppStorage.getItem('userName');
             const userPhone = AppStorage.getItem('userPhone');
-            if (userName) message += `\n\n👤 *المستخدم:* ${userName}`;
+            if (userName) message += `\n\n👤 *المستخدم:* ${escapeHtml(userName)}`;
             if (userPhone) message += `\n📞 *الهاتف:* ${userPhone}`;
 
             const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -1831,7 +1820,11 @@ window.AppStorage.initSync();
                 details: getCalculationDetails(),
                 vodafone: vodafoneVal,
                 instapay: instapayVal,
-                note: note || ''
+                note: note || '',
+                systemTotal: systemTotal || 0,
+                variance: systemTotal > 0 ? grandTotal - systemTotal : null,
+                varianceStatus: systemTotal > 0 ? (Math.abs(grandTotal-systemTotal)<0.01?'match':grandTotal>systemTotal?'surplus':'deficit') : 'none',
+                ...(window.CashFeatures?.recordMeta() || {profileId:'default',profileName:'العهدة الرئيسية'})
             };
             let history = [];
             try {
@@ -1864,19 +1857,19 @@ window.AppStorage.initSync();
 
             const userName = AppStorage.getItem('userName') || 'مسؤول الخزينة';
             const userRole = AppStorage.getItem('userRole') || '';
-            const roleText = userRole ? ` (${userRole})` : '';
+            const roleText = userRole ? ` (${escapeHtml(userRole)})` : '';
             const userPhone = AppStorage.getItem('userPhone');
             const tafqeetText = document.getElementById('tafqeet-display')?.innerText || '';
 
             let message = `📊 *تقرير تقفيل الخزينة والجرد*\n`;
             message += `━━━━━━━━━━━━━━━━━━━━━\n`;
-            message += `👤 *المسؤول:* ${userName}${roleText}\n`;
+            message += `👤 *المسؤول:* ${escapeHtml(userName)}${roleText}\n`; message += `🏪 *العهدة/المحل:* ${window.CashFeatures?.activeProfile()?.name||'العهدة الرئيسية'}\n`;
             message += `📅 *التاريخ:* ${date}\n`;
             message += `⏰ *الوقت:* ${time}\n`;
             message += `━━━━━━━━━━━━━━━━━━━━━\n`;
             message += `💵 *إجمالي النقدية:* ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م\n`;
             if (tafqeetText && !tafqeetText.includes('صفر')) {
-                message += `📝 *التفقيط:* ${tafqeetText}\n`;
+                message += `📝 *التفقيط:* ${escapeHtml(tafqeetText)}\n`;
             }
             message += `📄 *عدد الأوراق:* ${totalPapersInMainShare} ورقة\n\n`;
 
@@ -1955,7 +1948,7 @@ window.AppStorage.initSync();
             });
         });
 
-        const settingsModal = document.getElementById('settings-modal');
+        const settingsModal = document.getElementById('settings-modal'); const statsCardEl=document.getElementById('stats-card'); if(statsCardEl)statsCardEl.hidden=true;
         function closeSettingsModal() {
             if (settingsModal) settingsModal.style.display = 'none';
             const homeNavBtn = document.querySelector(".nav-item[onclick*=\"'home'\"]");
@@ -2045,7 +2038,7 @@ window.AppStorage.initSync();
             const currentTheme = html.getAttribute('data-theme');
             const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
             html.setAttribute('data-theme', newTheme);
-            AppStorage.setItem('theme', newTheme);
+            AppStorage.setItem('theme', newTheme); const metaTheme=document.querySelector('meta[name="theme-color"]'); if(metaTheme)metaTheme.content=newTheme==='dark'?'#0A0607':'#ffffff';
 
             // تحديث أيقونة الزر في الإعدادات والزر في الشاشة الرئيسية
             const iconClass = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
@@ -2134,10 +2127,10 @@ window.AppStorage.initSync();
             loadHistory(date, document.getElementById('search-input').value.trim());
         });
 
-        document.getElementById('set-password-btn').addEventListener('click', () => {
+        document.getElementById('set-password-btn').addEventListener('click', async () => {
             const password = document.getElementById('password-input').value.trim();
             if (password) {
-                AppStorage.setItem('appPassword', password);
+                AppStorage.setItem('appPassword', await hashPassword(password)); document.getElementById('password-input').value='';
                 AppStorage.setItem('passwordEnabled', 'true');
                 if (document.getElementById('enable-password')) {
                     document.getElementById('enable-password').checked = true;
@@ -2454,28 +2447,7 @@ window.AppStorage.initSync();
             const userAvatar = AppStorage.getItem('userAvatar') || '👤';
             const userAvatarImg = AppStorage.getItem('userAvatarImage') || '';
 
-            // تجميع كل البيانات في نسخة احتياطية شاملة
-            const fullBackup = {
-                version: '4.0',
-                exportDate: new Date().toISOString(),
-                appName: 'حاسبة النقد الاحترافية',
-                user: {
-                    name: userName,
-                    phone: userPhone,
-                    role: userRole,
-                    avatar: userAvatar,
-                    avatarImage: userAvatarImg
-                },
-                settings: {
-                    currency: AppStorage.getItem('selectedCurrency') || 'egp',
-                    language: AppStorage.getItem('selectedLanguage') || 'ar',
-                    theme: AppStorage.getItem('theme') || 'light',
-                    exchangeRate: AppStorage.getItem('exchangeRate') || '',
-                    soundEnabled: AppStorage.getItem('soundEnabled') || 'true'
-                },
-                history: history,
-                totalRecords: history.length
-            };
+            const fullBackup = generateFullBackupData();
 
             const dataStr = JSON.stringify(fullBackup, null, 2);
             const now = new Date();
@@ -2507,31 +2479,16 @@ window.AppStorage.initSync();
         // 💾 منطق النسخ الاحتياطي التلقائي والمودال التفاعلي (مطابق للصورة) 💾
         // ====================================================
         window.generateFullBackupData = function () {
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) { }
-
-            const userName = AppStorage.getItem('userName') || 'bayan';
-            const userPhone = AppStorage.getItem('userPhone') || '';
-            const userRole = AppStorage.getItem('userRole') || '';
-            const userAvatar = AppStorage.getItem('userAvatar') || '👤';
-
+            const parse=(key,fallback)=>{try{const v=JSON.parse(AppStorage.getItem(key)||'');return v??fallback}catch(e){return fallback}};
+            const history=parse('cashCalculatorHistory',[]);
+            const keys=['selectedCurrency','selectedLanguage','theme','colorTheme','exchangeRate','soundEnabled','showCustodyCard','systemTotal','hide_coin_1','hide_coin_05','hide_coin_025','autosaveEnabled','entryDate','lastReceiptCounter'];
+            const settings={};keys.forEach(k=>{const v=AppStorage.getItem(k);if(v!==null)settings[k]=v});
+            settings.currency=settings.selectedCurrency||'egp';settings.language=settings.selectedLanguage||'ar';settings.theme=settings.theme||'light';
             return {
-                version: '4.2',
-                exportDate: new Date().toISOString(),
-                appName: 'حاسبة النقد الاحترافية',
-                user: { name: userName, phone: userPhone, role: userRole, avatar: userAvatar },
-                settings: {
-                    currency: AppStorage.getItem('selectedCurrency') || 'egp',
-                    language: AppStorage.getItem('selectedLanguage') || 'ar',
-                    theme: AppStorage.getItem('theme') || 'light',
-                    exchangeRate: AppStorage.getItem('exchangeRate') || '',
-                    soundEnabled: AppStorage.getItem('soundEnabled') || 'true'
-                },
-                inputs: JSON.parse(AppStorage.getItem('cashCalculatorInputs') || '{}'),
-                history: history,
-                totalRecords: history.length
+                version:'5.0',exportDate:new Date().toISOString(),appName:'حاسبة النقد الاحترافية',
+                user:{name:AppStorage.getItem('userName')||'',phone:AppStorage.getItem('userPhone')||'',role:AppStorage.getItem('userRole')||'',email:AppStorage.getItem('userEmail')||'',avatar:AppStorage.getItem('userAvatar')||'👤',avatarImage:AppStorage.getItem('userAvatarImage')||'',storeName:AppStorage.getItem('storeName')||'',storePhone:AppStorage.getItem('storePhone')||'',storeAddress:AppStorage.getItem('storeAddress')||'',storeTax:AppStorage.getItem('storeTax')||''},
+                settings,inputs:parse('cashCalculatorInputs',{}),mathHistory:parse('mathCalculatorHistory',[]),
+                history:Array.isArray(history)?history:[],totalRecords:Array.isArray(history)?history.length:0,...(window.CashFeatures?.backupExtra()||{}),...(window.CashAdvanced?.backupExtra()||{})
             };
         };
 
@@ -2595,6 +2552,7 @@ window.AppStorage.initSync();
             input.onchange = e => {
                 const file = e.target.files[0];
                 if (!file) return;
+                if (file.size > 10*1024*1024) { Swal.fire('خطأ','الملف كبير جداً','error'); return; }
 
                 const reader = new FileReader();
                 reader.onload = function (event) {
@@ -2618,9 +2576,14 @@ window.AppStorage.initSync();
                             throw new Error('صيغة الملف غير مدعومة.');
                         }
 
+                        const cleanText=(v,max=300)=>String(v??'').slice(0,max);
+                        importedHistory = importedHistory.filter(i=>i && typeof i==='object' && Number.isFinite(Number(i.total)) && Number(i.total)>=0).slice(0,100000).map((i,idx)=>{
+                            const details={}; if(i.details&&typeof i.details==='object'){Object.entries(i.details).slice(0,30).forEach(([k,v])=>{const n=Number(v);if(Number.isFinite(Number(k))&&Number.isFinite(n)&&n>=0)details[String(Number(k))]=n})}
+                            return {id:Number.isFinite(Number(i.id))?Number(i.id):Date.now()+idx,receiptNumber:cleanText(i.receiptNumber,40),timestamp:cleanText(i.timestamp,40),simpleDate:/^\d{4}-\d{2}-\d{2}$/.test(i.simpleDate||'')?i.simpleDate:'',total:Number(i.total),totalPapers:Math.max(0,Number(i.totalPapers)||0),currency:cleanText(i.currency,20),currencyCode:['egp','usd','eur'].includes(String(i.currencyCode||'egp').toLowerCase())?String(i.currencyCode).toLowerCase():'egp',details,vodafone:Math.max(0,Number(i.vodafone)||0),instapay:Math.max(0,Number(i.instapay)||0),note:cleanText(i.note,500),systemTotal:Math.max(0,Number(i.systemTotal)||0),variance:Number.isFinite(Number(i.variance))?Number(i.variance):null,varianceStatus:['match','surplus','deficit','none'].includes(i.varianceStatus)?i.varianceStatus:'none',profileId:cleanText(i.profileId||'default',40),profileName:cleanText(i.profileName,60),storeName:cleanText(i.storeName,100)};
+                        });
                         const existingHistory = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
                         const backupInfo = isFullBackup
-                            ? `<br><b>👤 الاسم:</b> ${parsed.user?.name || '-'}<br><b>📅 تاريخ النسخة:</b> ${new Date(parsed.exportDate).toLocaleDateString('ar-EG')}`
+                            ? `<br><b>👤 الاسم:</b> ${escapeHtml(parsed.user?.name || '-')}<br><b>📅 تاريخ النسخة:</b> ${new Date(parsed.exportDate).toLocaleDateString('ar-EG')}`
                             : '';
 
                         Swal.fire({
@@ -2649,30 +2612,29 @@ window.AppStorage.initSync();
                                     const existingIds = new Set(existingHistory.map(i => i.id));
                                     const newItems = importedHistory.filter(i => !existingIds.has(i.id));
                                     finalHistory = [...existingHistory, ...newItems];
-                                    finalHistory.sort((a, b) => b.timestamp - a.timestamp);
+                                    finalHistory.sort((a, b) => (Date.parse(b.simpleDate||b.timestamp)||0) - (Date.parse(a.simpleDate||a.timestamp)||0));
                                 } else {
                                     // استبدال كامل
                                     finalHistory = importedHistory;
                                 }
 
+                                AppStorage.setItem('cashCalculatorHistory_preImportBackup', JSON.stringify(existingHistory)); AppStorage.setItem('bayan_pre_import_full_backup', JSON.stringify(generateFullBackupData()));
                                 AppStorage.setItem('cashCalculatorHistory', JSON.stringify(finalHistory));
 
-                                // استرداد بيانات المستخدم والإعدادات من النسخة الشاملة (عند الاستبدال فقط)
-                                if (isFullBackup && result.isDenied) {
-                                    if (importedUser) {
-                                        if (importedUser.name) AppStorage.setItem('userName', importedUser.name);
-                                        if (importedUser.phone) AppStorage.setItem('userPhone', importedUser.phone);
-                                        if (importedUser.role) AppStorage.setItem('userRole', importedUser.role);
-                                        if (importedUser.avatar) AppStorage.setItem('userAvatar', importedUser.avatar);
-                                        if (importedUser.avatarImage) AppStorage.setItem('userAvatarImage', importedUser.avatarImage);
+if (isFullBackup && result.isDenied) {
+                                    const txt=(v,max=300)=>String(v??'').slice(0,max);
+                                    if (importedUser && typeof importedUser==='object') {
+                                        [['name','userName'],['phone','userPhone'],['role','userRole'],['email','userEmail'],['avatar','userAvatar'],['storeName','storeName'],['storePhone','storePhone'],['storeAddress','storeAddress'],['storeTax','storeTax']].forEach(([from,to])=>{if(importedUser[from]!=null)AppStorage.setItem(to,txt(importedUser[from]))});
+                                        if(typeof importedUser.avatarImage==='string'&&importedUser.avatarImage.startsWith('data:image/')&&importedUser.avatarImage.length<2000000)AppStorage.setItem('userAvatarImage',importedUser.avatarImage);
                                     }
-                                    if (importedSettings) {
-                                        if (importedSettings.currency) AppStorage.setItem('selectedCurrency', importedSettings.currency);
-                                        if (importedSettings.language) AppStorage.setItem('selectedLanguage', importedSettings.language);
-                                        if (importedSettings.theme) AppStorage.setItem('theme', importedSettings.theme);
-                                        if (importedSettings.exchangeRate) AppStorage.setItem('exchangeRate', importedSettings.exchangeRate);
+                                    if (importedSettings && typeof importedSettings==='object') {
+                                        const allowed={selectedCurrency:['egp','usd','eur'],selectedLanguage:['ar','en','fr'],theme:['light','dark']};
+                                        Object.entries(allowed).forEach(([k,vals])=>{const v=importedSettings[k]||importedSettings[k.replace('selected','').toLowerCase()];if(vals.includes(v))AppStorage.setItem(k,v)});
+                                        ['colorTheme','exchangeRate','soundEnabled','showCustodyCard','systemTotal','hide_coin_1','hide_coin_05','hide_coin_025','autosaveEnabled','entryDate','lastReceiptCounter'].forEach(k=>{if(importedSettings[k]!=null)AppStorage.setItem(k,txt(importedSettings[k],80))});
                                     }
-                                    loadTheme();
+                                    if(parsed.inputs&&typeof parsed.inputs==='object'&&!Array.isArray(parsed.inputs))AppStorage.setItem('cashCalculatorInputs',JSON.stringify(parsed.inputs));
+                                    if(Array.isArray(parsed.mathHistory))AppStorage.setItem('mathCalculatorHistory',JSON.stringify(parsed.mathHistory.slice(0,20)));
+                                    window.CashFeatures?.restoreExtra(parsed);window.CashAdvanced?.restoreExtra(parsed); loadSettings(); loadStoreSettings(); loadInputs();
                                 }
 
                                 loadHistory(document.getElementById('date-filter-input')?.value || null);
@@ -2761,7 +2723,7 @@ window.AppStorage.initSync();
             monthRecords.forEach(r => { totalVodafone += (r.vodafone || 0); totalInstapay += (r.instapay || 0); });
             const monthName = now.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
             const userName = AppStorage.getItem('userName') || 'الموظف';
-            const message = `*تقرير الخزينة الرقمية*\nالاسم: ${userName}\nالشهر: ${monthName}\n\nفودافون كاش: ${totalVodafone.toFixed(2)}\nانستا باي: ${totalInstapay.toFixed(2)}\nالاجمالي الرقمي: ${(totalVodafone + totalInstapay).toFixed(2)}\n---\nحاسبة النقد الاحترافية`;
+            const message = `*تقرير الخزينة الرقمية*\nالاسم: ${escapeHtml(userName)}\nالشهر: ${monthName}\n\nفودافون كاش: ${totalVodafone.toFixed(2)}\nانستا باي: ${totalInstapay.toFixed(2)}\nالاجمالي الرقمي: ${(totalVodafone + totalInstapay).toFixed(2)}\n---\nحاسبة النقد الاحترافية`;
 
             Swal.fire({
                 title: 'إرسال تقرير الرقمي',
@@ -3063,14 +3025,14 @@ window.AppStorage.initSync();
         // ==========================================
         function showThermalReceiptModal(recordData = null) {
             let details = {}, grandTotal = 0, vodafone = 0, instapay = 0, entryDate = '', totalPapers = 0;
-            const currencySymbol = AppStorage.getItem('selectedCurrency') === 'usd' ? '$' : (AppStorage.getItem('selectedCurrency') === 'eur' ? '€' : 'ج.م');
+            const receiptCurrencyCode=String(recordData?.currencyCode||AppStorage.getItem('selectedCurrency')||'egp').toLowerCase(); const currencySymbol = receiptCurrencyCode === 'usd' ? '$' : (receiptCurrencyCode === 'eur' ? '€' : 'ج.م');
 
             if (recordData) {
                 details = recordData.details || {};
                 grandTotal = recordData.grandTotal || recordData.total || 0;
                 vodafone = recordData.vodafone || 0;
                 instapay = recordData.instapay || 0;
-                entryDate = recordData.date || new Date().toLocaleString('ar-EG');
+                entryDate = recordData.timestamp || recordData.date || new Date().toLocaleString('ar-EG');
                 totalPapers = recordData.totalPapers || Object.values(details).reduce((a, b) => a + b, 0);
             } else {
                 grandTotal = calculateTotal();
@@ -3102,9 +3064,6 @@ window.AppStorage.initSync();
 
             // عداد تسلسلي تصاعدي يبدأ من 1 ثم 2 وهكذا
             let receiptNumCounter = parseInt(AppStorage.getItem('lastReceiptCounter') || '0') + 1;
-            if (!recordData) {
-                AppStorage.setItem('lastReceiptCounter', receiptNumCounter.toString());
-            }
             const receiptNumber = recordData && recordData.receiptNumber ? recordData.receiptNumber : `REC-${receiptNumCounter}`;
 
             // توليد صفوف الفئات النقدية
@@ -3139,7 +3098,7 @@ window.AppStorage.initSync();
 
             // قسم مطابقة العهدة في الإيصال إن وُجدت
             let custodyReceiptHtml = '';
-            const sysTargetVal = parseFloat(document.getElementById('quick-system-target')?.value) || parseFloat(AppStorage.getItem('systemTotal')) || 0;
+            const sysTargetVal = recordData ? (parseFloat(recordData.systemTotal)||0) : (parseFloat(document.getElementById('quick-system-target')?.value) || parseFloat(AppStorage.getItem('systemTotal')) || 0);
             if (sysTargetVal > 0) {
                 const custodyDiff = grandTotal - sysTargetVal;
                 const statusStr = Math.abs(custodyDiff) < 0.001 ? 'مطابقة تامة ✅' : (custodyDiff > 0 ? `زيادة (+${custodyDiff.toFixed(2)}) 🟢` : `عجز (${custodyDiff.toFixed(2)}) 🔴`);
@@ -3155,25 +3114,25 @@ window.AppStorage.initSync();
                 `;
             }
 
-            const curCode = AppStorage.getItem('selectedCurrency') || 'egp';
+            const curCode = receiptCurrencyCode;
             const tafqeetText = window.tafqeet ? window.tafqeet(grandTotal, curCode) : '';
 
             const receiptHtml = `
                 <div id="thermal-print-area" class="receipt-paper-wrapper">
                     <div class="receipt-header">
                         <div style="font-size: 1.6em; margin-bottom: 2px;">🏪</div>
-                        <h3 style="margin: 0; font-size: 1.25em; font-weight: 900;">${storeName}</h3>
+                        <h3 style="margin: 0; font-size: 1.25em; font-weight: 900;">${escapeHtml(storeName)}</h3>
                         <p style="margin: 2px 0 4px; font-size: 0.85em; opacity: 0.85;">إيصال جرد وردية وتسليم نقدية</p>
-                        ${storeAddress ? `<div style="font-size: 0.8em; color: #333;">📍 ${storeAddress}</div>` : ''}
-                        ${storePhone ? `<div style="font-size: 0.8em; color: #333;">📞 ${storePhone}</div>` : ''}
-                        ${storeTax ? `<div style="font-size: 0.75em; color: #555;">س.ت / ضريبي: ${storeTax}</div>` : ''}
+                        ${storeAddress ? `<div style="font-size: 0.8em; color: #333;">📍 ${escapeHtml(storeAddress)}</div>` : ''}
+                        ${storePhone ? `<div style="font-size: 0.8em; color: #333;">📞 ${escapeHtml(storePhone)}</div>` : ''}
+                        ${storeTax ? `<div style="font-size: 0.75em; color: #555;">س.ت / ضريبي: ${escapeHtml(storeTax)}</div>` : ''}
                     </div>
 
                     <div class="receipt-meta">
-                        <div class="receipt-row-flex"><span>رقم الإيصال:</span><b>#${receiptNumber}</b></div>
-                        <div class="receipt-row-flex"><span>التاريخ والوقت:</span><b>${entryDate}</b></div>
-                        <div class="receipt-row-flex"><span>الموظف / الكاشير:</span><b>${userName} (${userRole})</b></div>
-                        <div class="receipt-row-flex"><span>معرف الجهاز:</span><b>${serial}</b></div>
+                        <div class="receipt-row-flex"><span>رقم الإيصال:</span><b>#${escapeHtml(receiptNumber)}</b></div>
+                        <div class="receipt-row-flex"><span>التاريخ والوقت:</span><b>${escapeHtml(entryDate)}</b></div>
+                        <div class="receipt-row-flex"><span>الموظف / الكاشير:</span><b>${escapeHtml(userName)} (${escapeHtml(userRole)})</b></div>
+                        <div class="receipt-row-flex"><span>معرف الجهاز:</span><b>${escapeHtml(serial)}</b></div>
                     </div>
 
                     <table class="receipt-table">
@@ -3203,7 +3162,7 @@ window.AppStorage.initSync();
                     </div>
 
                     <div class="receipt-tafqeet">
-                        ${tafqeetText}
+                        ${escapeHtml(tafqeetText)}
                     </div>
 
                     ${custodyReceiptHtml}
@@ -3235,18 +3194,17 @@ window.AppStorage.initSync();
                     popup: 'receipt-swal-popup'
                 }
             }).then((result) => {
-                if (result.isConfirmed) {
-                    printThermalReceiptHtml(receiptHtml);
-                } else if (result.isDenied) {
+                const commitReceiptCounter=()=>{if(!recordData)AppStorage.setItem('lastReceiptCounter',receiptNumCounter.toString())}; if (result.isConfirmed) { commitReceiptCounter(); printThermalReceiptHtml(receiptHtml);
+                } else if (result.isDenied) { commitReceiptCounter();
                     const printArea = document.getElementById('thermal-print-area');
-                    if (printArea && typeof html2canvas !== 'undefined') {
+                    if (printArea) { loadLib('libs/html2canvas.min.js').then(()=>
                         html2canvas(printArea, { scale: 3, backgroundColor: '#FFFFFF' }).then(canvas => {
                             const link = document.createElement('a');
                             link.download = `Receipt_${receiptNumber}.png`;
                             link.href = canvas.toDataURL('image/png');
                             link.click();
                             playSound('success');
-                        });
+                        }));
                     }
                 }
             });
@@ -3271,14 +3229,14 @@ window.AppStorage.initSync();
                 <head>
                     <meta charset="UTF-8">
                     <title>طباعة إيصال كاشير</title>
-                    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
+                    <link href="libs/cairo.css" rel="stylesheet">
                     <style>
                         @page {
                             size: auto;
                             margin: 0mm;
                         }
                         body {
-                            font-family: 'Tajawal', -apple-system, sans-serif;
+                            font-family: Cairo, -apple-system, sans-serif;
                             margin: 0;
                             padding: 4mm;
                             background: #FFF;
@@ -3337,48 +3295,32 @@ window.AppStorage.initSync();
         });
 
 
+        function localDateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
+        function statsHistory(period='today'){
+            let history=[];try{history=JSON.parse(AppStorage.getItem('cashCalculatorHistory')||'[]')}catch(e){}
+            const now=new Date();let from=localDateKey(now);
+            if(period==='week'){const d=new Date(now);d.setDate(d.getDate()-6);from=localDateKey(d)}
+            if(period==='month'){const d=new Date(now);d.setDate(d.getDate()-29);from=localDateKey(d)}
+            const code=(AppStorage.getItem('selectedCurrency')||'egp').toLowerCase();
+            return history.filter(item=>item&&(window.CashFeatures?window.CashFeatures.matchesRecord(item,''):true)&&item.simpleDate>=from&&item.simpleDate<=localDateKey(now)&&((item.currencyCode||'egp').toLowerCase()===code)&&Number.isFinite(Number(item.total)));
+        }
         function updateStats(period = 'today') {
-
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history for stats:", e);
-            }
-            const now = new Date();
-            let filteredHistory = [];
-
-            if (period === 'today') {
-                const today = now.toISOString().slice(0, 10);
-                filteredHistory = history.filter(item => item.simpleDate === today);
-            } else if (period === 'week') {
-                const weekAgo = new Date(now);
-                weekAgo.setDate(now.getDate() - 7);
-                const weekAgoStr = weekAgo.toISOString().slice(0, 10);
-                filteredHistory = history.filter(item => item.simpleDate >= weekAgoStr);
-            } else if (period === 'month') {
-                const monthAgo = new Date(now);
-                monthAgo.setMonth(now.getMonth() - 1);
-                const monthAgoStr = monthAgo.toISOString().slice(0, 10);
-                filteredHistory = history.filter(item => item.simpleDate >= monthAgoStr);
-            }
-
-            // حساب الإحصائيات
-            const total = filteredHistory.reduce((sum, item) => sum + item.total, 0);
-            const average = filteredHistory.length > 0 ? total / filteredHistory.length : 0;
-            const highest = filteredHistory.length > 0 ? Math.max(...filteredHistory.map(item => item.total)) : 0;
-
-            // تحديث العرض
-            document.getElementById('daily-total').textContent = total.toFixed(2);
-            document.getElementById('daily-average').textContent = average.toFixed(2);
-            document.getElementById('highest-record').textContent = highest.toFixed(2);
-            document.getElementById('total-records').textContent = filteredHistory.length;
+            const filteredHistory=statsHistory(period);
+            const total=filteredHistory.reduce((sum,item)=>sum+Number(item.total),0);
+            const average=filteredHistory.length?total/filteredHistory.length:0;
+            const highest=filteredHistory.length?Math.max(...filteredHistory.map(item=>Number(item.total))):0;
+            const fmt=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+            const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v};
+            set('daily-total',fmt(total));set('daily-average',fmt(average));set('highest-record',fmt(highest));set('total-records',String(filteredHistory.length));
+            const code=(AppStorage.getItem('selectedCurrency')||'egp').toUpperCase();
+            set('stats-currency-note',`الأرقام للعملة الحالية فقط (${code})، ومش مخلوطة بعملات تانية.`);
+            document.querySelectorAll('.stats-period-btn').forEach(btn=>btn.classList.toggle('active',btn.id===`stats-${period}-btn`));
         }
 
         let statsChartInstance = null;
 
-        function renderChart(period) {
-            const ctx = document.getElementById('statsChart').getContext('2d');
+        async function renderChart(period) { await loadLib('libs/chart.umd.min.js');
+            const canvas=document.getElementById('statsChart'); if(!canvas||typeof Chart==='undefined')return; const ctx=canvas.getContext('2d');
             let history = [];
             try {
                 history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
@@ -3393,8 +3335,8 @@ window.AppStorage.initSync();
 
             if (period === 'today') {
                 // رسم بياني دائري (Cash vs Digital) لليوم
-                const today = now.toISOString().slice(0, 10);
-                const todayRecords = history.filter(item => item.simpleDate === today);
+                const today = localDateKey(now);
+                const todayRecords = statsHistory('today');
 
                 let totalCash = 0;
                 let totalDigital = 0;
@@ -3418,8 +3360,8 @@ window.AppStorage.initSync();
                 for (let i = 6; i >= 0; i--) {
                     const d = new Date(now);
                     d.setDate(now.getDate() - i);
-                    const dateStr = d.toISOString().slice(0, 10);
-                    const dayRecords = history.filter(item => item.simpleDate === dateStr);
+                    const dateStr = localDateKey(d);
+                    const dayRecords = statsHistory(period).filter(item => item.simpleDate === dateStr);
                     const dayTotal = dayRecords.reduce((sum, item) => sum + item.total, 0);
                     labels.push(d.toLocaleDateString('ar-EG', { weekday: 'short' }));
                     data.push(dayTotal);
@@ -3427,11 +3369,11 @@ window.AppStorage.initSync();
                 var chartType = 'bar';
                 var bgColors = getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim();
             } else if (period === 'month') {
-                for (let i = 29; i >= 0; i -= 2) { // كل يومين لتقليل الزحام
+                for (let i = 29; i >= 0; i--) {
                     const d = new Date(now);
                     d.setDate(now.getDate() - i);
-                    const dateStr = d.toISOString().slice(0, 10);
-                    const dayRecords = history.filter(item => item.simpleDate === dateStr);
+                    const dateStr = localDateKey(d);
+                    const dayRecords = statsHistory(period).filter(item => item.simpleDate === dateStr);
                     const dayTotal = dayRecords.reduce((sum, item) => sum + item.total, 0);
                     labels.push(d.getDate() + '/' + (d.getMonth() + 1));
                     data.push(dayTotal);
@@ -3559,12 +3501,10 @@ window.AppStorage.initSync();
         );
 
         function loadSettings() {
-            // فرض الوضع الفاتح دائماً عند بدء التطبيق كخيار إجباري أساسي
-            const savedTheme = 'light';
+            const savedTheme = AppStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
             document.documentElement.setAttribute('data-theme', savedTheme);
-            AppStorage.setItem('theme', 'light');
-
-            const iconClass = 'fas fa-moon';
+            const metaTheme=document.querySelector('meta[name="theme-color"]'); if(metaTheme)metaTheme.content=savedTheme==='dark'?'#0A0607':'#ffffff';
+            const iconClass = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
             if (document.querySelector('#mode-toggle-btn i')) document.querySelector('#mode-toggle-btn i').className = iconClass;
             if (document.querySelector('#header-mode-toggle i')) document.querySelector('#header-mode-toggle i').className = iconClass;
 
@@ -3604,10 +3544,7 @@ window.AppStorage.initSync();
             }
 
             // 2. استعادة إعدادات الأمان وكلمة المرور
-            const savedPassword = AppStorage.getItem('appPassword') || '';
-            if (document.getElementById('password-input')) {
-                document.getElementById('password-input').value = savedPassword;
-            }
+            if (document.getElementById('password-input')) document.getElementById('password-input').value='';
             if (document.getElementById('enable-password')) {
                 document.getElementById('enable-password').checked = AppStorage.getItem('passwordEnabled') === 'true';
             }
@@ -3788,12 +3725,12 @@ window.AppStorage.initSync();
                 welcomeMsgElem.innerHTML = `
                     <div class="user-greeting-avatar">${avatarRender}</div>
                     <div class="user-greeting-info">
-                        <span class="user-greeting-name">مرحباً، ${name} 👋</span>
+                        <span class="user-greeting-name">مرحباً، ${escapeHtml(name)} 👋</span>
                         <span class="user-greeting-role">${role}</span>
                     </div>
                 `;
                 welcomeMsgElem.onclick = () => {
-                    handleBottomNav('settings', document.querySelectorAll('.nav-item')[2]);
+                    handleBottomNav('settings', document.querySelectorAll('.nav-item')[4]);
                     switchTabByName('profile');
                 };
             }
@@ -3886,14 +3823,14 @@ window.AppStorage.initSync();
         // --- 📢 نظام مركز الإشعارات والتحديثات الشامل (Notification & Updates Center) 📢 ---
         const APP_UPDATES_HISTORY = [
             {
-                version: "6.1.0",
+                version: "6.2.0",
                 date: "2026/10/22",
                 badge: "⭐ الإصدار الرسمي المعتمد",
                 title: "إطلاق الشعار الملكي الذهبي الفخم وتحديث الشاشة الرئيسية",
                 items: [
                     "اعتماد الشعار الملكي الذهبي الفخم (3D Royal Gold) لجميع مقاسات التطبيق وأجهزة الموبايل.",
                     "إضافة زر وخاصية تثبيت التحديث الشامل على الشاشة الرئيسية مباشرة.",
-                    "ترقية رقم الإصدار الشامل إلى V6.1.0 وتحديث كاش المتصفح تلقائياً."
+                    "ترقية رقم الإصدار الشامل إلى V6.2.0 وتحديث كاش المتصفح تلقائياً."
                 ]
             },
             {
@@ -3939,7 +3876,7 @@ window.AppStorage.initSync();
                 badge: "مستقر",
                 title: "تطوير الحماية والاستجابة اللمسية",
                 items: [
-                    "حل حلقة فحص كلمة المرور المتكررة ودعم كود الطوارئ (500).",
+                    "حل حلقة فحص كلمة المرور المتكررة .",
                     "إلغاء أي تأخير في الاستجابة اللمسية (0ms Tap Delay) وسلاسة النوافذ."
                 ]
             },
@@ -4131,7 +4068,8 @@ window.AppStorage.initSync();
         window.addEventListener('load', () => {
             setTimeout(() => checkForCloudNotifications(false), 1500);
         });
-        window.addEventListener('online', () => {
+        document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkForAppUpdates();reg.update();}});
+                        window.addEventListener('online', () => {
             checkForCloudNotifications(false);
         });
 
@@ -4185,7 +4123,7 @@ window.AppStorage.initSync();
 
             const calcCard = document.getElementById('calculator-card');
             const historyCard = document.getElementById('history-card');
-            const settingsModal = document.getElementById('settings-modal');
+            const settingsModal = document.getElementById('settings-modal'); const statsCardEl=document.getElementById('stats-card'); if(statsCardEl)statsCardEl.hidden=true;
 
             // إعادة تعيين العرض الافتراضي (إظهار الكل مؤقتاً)
             calcCard.style.display = 'block';
@@ -4196,6 +4134,13 @@ window.AppStorage.initSync();
                     settingsModal.style.display = 'none';
                     document.getElementById('math-calc-card').style.display = 'none';
                     window.scrollTo({ top: 0, behavior: 'smooth' });
+                    break;
+                case 'history':
+                    calcCard.style.display = 'none';
+                    historyCard.style.display = 'block';
+                    settingsModal.style.display = 'none';
+                    document.getElementById('math-calc-card').style.display = 'none';
+                    historyCard.scrollIntoView({behavior:'smooth',block:'start'});
                     break;
                 case 'math':
                     calcCard.style.display = 'none';
@@ -4212,9 +4157,10 @@ window.AppStorage.initSync();
                     document.querySelector('.digital-wallet').scrollIntoView({ behavior: 'smooth', block: 'center' });
                     break;
                 case 'stats':
-                    settingsModal.style.display = 'flex';
-                    document.getElementById('math-calc-card').style.display = 'none';
-                    switchTab('stats');
+                    calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
+                    document.getElementById('math-calc-card').style.display='none';
+                    if(statsCardEl){statsCardEl.hidden=false;statsCardEl.scrollIntoView({behavior:'smooth',block:'start'});}
+                    updateStats('today'); renderChart('today');
                     break;
                 case 'profile':
                     settingsModal.style.display = 'flex';
@@ -4325,8 +4271,8 @@ window.AppStorage.initSync();
                 const li = document.createElement('li');
                 li.style.cssText = "padding: 8px 0; border-bottom: 1px dashed var(--border-color); display: flex; justify-content: space-between; align-items: center; cursor: pointer;";
                 li.innerHTML = `
-                    <span style="direction: ltr; font-family: monospace; opacity: 0.8;">${item.expr} =</span>
-                    <span style="font-weight: bold; color: var(--primary-color);">${item.res}</span>
+                    <span style="direction: ltr; font-family: monospace; opacity: 0.8;">${escapeHtml(item.expr)} =</span>
+                    <span style="font-weight: bold; color: var(--primary-color);">${escapeHtml(item.res)}</span>
                 `;
                 li.onclick = () => {
                     // عند الضغط على سجل، يتم استدعاء النتيجة
@@ -4345,6 +4291,17 @@ window.AppStorage.initSync();
             playSound('error'); // صوت المسح
         }
 
+
+        function evaluateMathExpression(expr){
+            const tokens=String(expr).match(/\d+(?:\.\d*)?|\.\d+|[+\-*/%]/g)||[];
+            if(tokens.join('')!==String(expr).replace(/\s/g,''))throw new Error('invalid');
+            let pos=0;
+            const peek=()=>tokens[pos];
+            function primary(){let v;if(peek()==='-'||peek()==='+'){const sign=peek()==='-'?-1:1;pos++;v=sign*primary()}else{v=Number(tokens[pos++]);if(!Number.isFinite(v))throw new Error('invalid')}while(peek()==='%'){pos++;v/=100}return v}
+            function term(){let v=primary();while(peek()==='*'||peek()==='/'){const op=tokens[pos++];const r=primary();if(op==='/'&&r===0)throw new Error('div0');v=op==='*'?v*r:v/r}return v}
+            function sum(){let v=term();while(peek()==='+'||peek()==='-'){const op=tokens[pos++];const r=term();v=op==='+'?v+r:v-r}return v}
+            const result=sum();if(pos!==tokens.length||!Number.isFinite(result))throw new Error('invalid');return Math.round(result*1e10)/1e10;
+        }
         function mathCalc(btnValue) {
             const display = document.getElementById('math-result');
             const expressionDisplay = document.getElementById('math-expression');
@@ -4365,7 +4322,7 @@ window.AppStorage.initSync();
 
                     if (!fullExpression) return;
 
-                    const result = eval(fullExpression);
+                    const result = evaluateMathExpression(fullExpression);
 
                     // إضافة للسجل
                     if (!isNaN(result)) {
@@ -4386,11 +4343,18 @@ window.AppStorage.initSync();
                     mathCurrentInput = 'Error';
                     mathExpression = '';
                 }
+            } else if (btnValue === '%') {
+                if(!mathCurrentInput.endsWith('%'))mathCurrentInput += '%';
             } else if (['+', '-', '*', '/', '%'].includes(btnValue)) {
+                if(mathCurrentInput==='Error')mathCurrentInput='0';
                 mathExpression += mathCurrentInput + btnValue;
                 mathCurrentInput = '0';
             } else {
-                if (mathCurrentInput === '0' && btnValue !== '.') {
+                if (btnValue === '.' && mathCurrentInput.includes('.')) {
+                    // ignore duplicate decimal point
+                } else if (mathCurrentInput === 'Error') {
+                    mathCurrentInput = btnValue === '.' ? '0.' : btnValue;
+                } else if (mathCurrentInput === '0' && btnValue !== '.') {
                     mathCurrentInput = btnValue;
                 } else {
                     mathCurrentInput += btnValue;
@@ -4403,6 +4367,7 @@ window.AppStorage.initSync();
         }
 
         async function checkPassword() {
+            if(window.CashFeatures?.pinEnabled() && !window._isAppUnlocked){await window.CashFeatures.unlockPin();window._isAppUnlocked=true;return true;}
             const isPasswordEnabled = AppStorage.getItem('passwordEnabled') === 'true';
             const appPassword = (AppStorage.getItem('appPassword') || '').trim();
             if (!isPasswordEnabled || !appPassword) {
@@ -4417,7 +4382,7 @@ window.AppStorage.initSync();
             // التأكد من توفر مكتبة التنبيهات حتى في أصعب الظروف
             if (typeof Swal === 'undefined') {
                 const entered = prompt('🔒 حماية التطبيق - يرجى إدخال كلمة المرور:');
-                if (entered && entered.trim() === appPassword) {
+                if (entered && await verifyPassword(entered)) {
                     window._isAppUnlocked = true;
                     isCheckingPassword = false;
                     AppStorage.removeItem('forceLock');
@@ -4486,7 +4451,7 @@ window.AppStorage.initSync();
 
                 if (result.isConfirmed) {
                     const enteredPassword = (result.value || '').trim();
-                    if (enteredPassword === appPassword) {
+                    if (await verifyPassword(enteredPassword)) {
                         window._isAppUnlocked = true;
                         isCheckingPassword = false;
                         AppStorage.removeItem('forceLock');
@@ -4509,7 +4474,7 @@ window.AppStorage.initSync();
                 } else if (result.isDenied) {
                     const { value: code } = await Swal.fire({
                         title: 'استعادة الدخول 🔑',
-                        text: 'أدخل كود الطوارئ لفتح التطبيق:',
+                        text: 'استعادة الدخول غير متاحة بدون كلمة المرور:',
                         input: 'text',
                         confirmButtonText: 'تحقق',
                         confirmButtonColor: 'var(--primary-color)',
@@ -4518,7 +4483,7 @@ window.AppStorage.initSync();
                         background: 'var(--card-background)',
                         color: 'var(--text-color)'
                     });
-                    if (code === '500') {
+                    if (false) {
                         window._isAppUnlocked = true;
                         isCheckingPassword = false;
                         AppStorage.removeItem('forceLock');
@@ -4686,7 +4651,7 @@ window.AppStorage.initSync();
                                         <li>🔢 <b>لوحة أرقام واضحة تماماً:</b> حل اختفاء الأرقام في الوضع الفاتح وتوفير تباين عالي ووضوح كامل لكل الفئات.</li>
                                         <li>📐 <b>ضبط الشريط العلوي:</b> حل مشكلة تآكل مربع التاريخ وملاءمة كل أحجام الهواتف.</li>
                                         <li>📶 <b>وضع أوفلاين 100%:</b> تشغيل كامل للتطبيق بدون إنترنت نهائياً مع حفظ جميع المكتبات محلياً.</li>
-                                        <li>🔒 <b>حماية أمنية مطورة:</b> فك قفل فوري بكلمة المرور دون إعادة تحميل وكود طوارئ (500).</li>
+                                        <li>🔒 <b>حماية أمنية مطورة:</b> فك قفل فوري بكلمة المرور دون إعادة تحميل وحماية بكلمة المرور.</li>
                                         <li>🔔 <b>نظام الإشعارات السحابية:</b> زر جرس جديد لمتابعة أحدث التنبيهات والتحديثات.</li>
                                     </ul>
                                 </div>
@@ -4799,7 +4764,7 @@ window.AppStorage.initSync();
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.1.0';
+        const CURRENT_APP_VERSION = '6.2.0';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {
@@ -4839,11 +4804,8 @@ window.AppStorage.initSync();
                         reg.update();
 
                         // فحص دوري للتحديثات كل 5 دقائق
-                        setInterval(() => {
-                            console.log('[PWA] ⏳ فحص دوري للتحديثات الجديدة...');
-                            checkForAppUpdates();
-                            reg.update();
-                        }, 5 * 60 * 1000);
+                        setInterval(() => { if(document.visibilityState!=='visible') return; checkForAppUpdates(); reg.update();
+                        }, 5000);
 
                         // عند عودة اتصال الإنترنت
                         window.addEventListener('online', () => {
@@ -4871,21 +4833,16 @@ window.AppStorage.initSync();
                     .catch(e => console.log('[PWA] SW registration failed:', e));
 
                 // تحديث تلقائي فوري وسلس عند تفعيل الإصدار الجديد
-                let refreshing = false;
-                navigator.serviceWorker.addEventListener('controllerchange', () => {
-                    if (!refreshing) {
-                        refreshing = true;
-                        console.log(`[PWA] 🔄 تم تفعيل الإصدار الجديد بنجاح، جاري إعادة تحميل التطبيق تلقائياً...`);
-                        window.location.reload();
-                    }
-                });
+                let refreshing=false;
+                const safeReload=()=>{const a=document.activeElement;const editing=a&&['INPUT','TEXTAREA','SELECT'].includes(a.tagName);const modal=document.querySelector('.swal2-container');if(editing||modal){setTimeout(safeReload,5000);return;}try{saveInputs();AppStorage.setItem('bayan_exit_auto_backup',JSON.stringify(generateFullBackupData()));}catch(e){}if(!refreshing){refreshing=true;window.location.reload();}};
+                navigator.serviceWorker.addEventListener('controllerchange',safeReload);
             });
         }
 
         // ---------------------------------------------------------
         // تنزيل الصورة
         // ---------------------------------------------------------
-        async function downloadScreenshot() {
+        async function downloadScreenshot() { await loadLib('libs/html2canvas.min.js');
             const card = document.getElementById('calculator-card');
             const hiddenEls = document.querySelectorAll('.hide-on-screenshot');
             hiddenEls.forEach(el => el.style.visibility = 'hidden');
@@ -4975,7 +4932,7 @@ window.AppStorage.initSync();
             const noteRows = document.querySelectorAll('.note-row');
             let denomRows = '';
             noteRows.forEach(row => {
-                const label = row.querySelector('.note-label')?.textContent?.trim();
+                const label = row.querySelector('.note-value')?.textContent?.trim();
                 const qtyInput = row.querySelector('input[type="number"]');
                 const qty = parseInt(qtyInput?.value) || 0;
                 if (qty > 0 && label) {
@@ -4987,11 +4944,11 @@ window.AppStorage.initSync();
             const curCode = document.getElementById('currency-select')?.value || 'egp';
             const tafqeetStr = window.tafqeet ? window.tafqeet(total, curCode) : '';
 
-            let report = `🟥 *تقرير عد الخزينة والعهدة ${storeName ? `(${storeName}) ` : ''}🟥*
+            let report = `🟥 *تقرير عد الخزينة والعهدة ${storeName ? `(${escapeHtml(storeName)}) ` : ''}🟥*
 
 📅 *التاريخ:* ${dateStr}
 ⏰ *الوقت:* ${timeStr}
-👤 *الموظف:* ${userName} (${userRole})
+👤 *الموظف:* ${escapeHtml(userName)} (${escapeHtml(userRole)})
 
 💵 *تفاصيل الفئات:*
 ${denomRows || '  • لا توجد بيانات'}
@@ -5046,7 +5003,7 @@ ${diffIcon} *الفارق:* ${diff >= 0 ? '+' : ''}${diff.toLocaleString('ar-EG'
                 title: 'إرسال عبر تيلغرام',
                 html: `
                     <p style="font-size:0.9em; color:var(--text-color);‫">أدخل يوزر ID أو رقم هاتف تيلجرام لإرسال التقرير:</u202b</p>
-                    <input id="tg-id" class="swal2-input" placeholder="@username أو 12345678" value="${AppStorage.getItem('telegramId') || ''}">
+                    <input id="tg-id" class="swal2-input" placeholder="@username أو 12345678" value="${escapeHtml(AppStorage.getItem('telegramId') || '')}">
                 `,
                 confirmButtonText: 'إرسال 📨',
                 confirmButtonColor: '#229ED9',
@@ -5167,7 +5124,7 @@ ${diffIcon} *الفارق:* ${diff >= 0 ? '+' : ''}${diff.toLocaleString('ar-EG'
             const userPhone = AppStorage.getItem('userPhone') || 'غير محدد';
             const typeText = document.querySelector(`#feedback-type option[value="${type}"]`).text;
 
-            const fullMessage = `*ملاحظة جديدة من تطبيق حاسبة النقد*\n\n*المرسل:* ${userName}\n*رقم الهاتف:* ${userPhone}\n*نوع الرسالة:* ${typeText}\n\n*نص الرسالة:*\n${message}`;
+            const fullMessage = `*ملاحظة جديدة من تطبيق حاسبة النقد*\n\n*المرسل:* ${escapeHtml(userName)}\n*رقم الهاتف:* ${userPhone}\n*نوع الرسالة:* ${typeText}\n\n*نص الرسالة:*\n${escapeHtml(message)}`;
 
             // تخيير المستخدم بين واتساب أو البريد الإلكتروني
             Swal.fire({
@@ -5197,7 +5154,7 @@ ${diffIcon} *الفارق:* ${diff >= 0 ? '+' : ''}${diff.toLocaleString('ar-EG'
             });
         });
 
-        // --- 📲 تثبيت التحديث الشامل V6.1.0 على الشاشة الرئيسية 📲 ---
+        // --- 📲 تثبيت التحديث الشامل V6.2.0 على الشاشة الرئيسية 📲 ---
         let deferredInstallPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
@@ -5220,7 +5177,7 @@ ${diffIcon} *الفارق:* ${diff >= 0 ? '+' : ''}${diff.toLocaleString('ar-EG'
                 html: `
                     <div style="text-align: right; direction: rtl; font-size: 0.88em; line-height: 1.7; color: var(--text-color); padding: 5px;">
                         <p style="font-weight: 850; margin-bottom: 12px; color: var(--primary-color);">
-                            لتثبيت التحديث الشامل V6.1.0 وضمان ظهور أحدث نسخة على هاتفك:
+                            لتثبيت التحديث الشامل V6.2.0 وضمان ظهور أحدث نسخة على هاتفك:
                         </p>
                         <div style="background: var(--input-bg); padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border-color); margin-bottom: 10px;">
                             <b>1️⃣ الخطوة الأولى:</b> اذهب لشاشة هاتفك واحذف أيقونة التطبيق السابقة (إزالة / إلغاء التثبيت).

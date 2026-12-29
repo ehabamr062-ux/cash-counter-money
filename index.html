@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="ar" data-theme="light">
-
+<html dir="rtl" lang="ar" data-theme="light">
 <head>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>حاسبة النقدية الذكية Pro 💰</title>
@@ -21,28 +21,24 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#0A0607">
     <meta name="msapplication-TileColor" content="#0A0607">
-    <meta name="msapplication-TileImage" content="icons/icon-144.png?v=6.1.0">
+    <meta name="msapplication-TileImage" content="icons/icon-144.png?v=6.4.0">
 
     <!-- PWA Manifest -->
-    <link rel="manifest" href="manifest.json?v=6.1.0">
+    <link rel="manifest" href="manifest.json?v=6.4.0">
 
     <!-- Apple & Standard Icons (With Versioning) -->
-    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png?v=6.1.0">
-    <link rel="apple-touch-icon" sizes="512x512" href="icons/icon-512.png?v=6.1.0">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.1.0">
-    <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=6.1.0">
-    <link rel="shortcut icon" href="icons/icon-192.png?v=6.1.0">
+    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png?v=6.4.0">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.4.0">
+    <link rel="shortcut icon" href="icons/icon-192.png?v=6.4.0">
 
     <!-- Local Fast & 100% Offline Libraries -->
     <link rel="stylesheet" href="libs/cairo.css">
     <link rel="stylesheet" href="libs/font-awesome.min.css">
-    <script src="libs/sweetalert2.all.min.js"></script>
-    <script src="libs/html2canvas.min.js"></script>
-    <script src="libs/jspdf.umd.min.js"></script>
-    <script src="libs/chart.umd.min.js"></script>
-    <script src="libs/email.min.js"></script>
+    <script defer src="libs/sweetalert2.all.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=6.1.0">
+    <link rel="stylesheet" href="style.css?v=6.4.0">
+    <link rel="stylesheet" href="features.css?v=6.4.0">
+    <link rel="stylesheet" href="advanced.css?v=6.4.0">
 </head>
 
 <body>
@@ -186,11 +182,27 @@
         </div>
     </div>
 
+        <section id="stats-card" class="phase2-card" hidden aria-label="الإحصائيات">
+            <h2><i class="fas fa-chart-bar"></i> الإحصائيات</h2>
+            <div class="stats-periods" role="group" aria-label="فترة الإحصائيات">
+                <button id="stats-today-btn" class="btn stats-period-btn active" type="button">اليوم</button>
+                <button id="stats-week-btn" class="btn stats-period-btn" type="button">الأسبوع</button>
+                <button id="stats-month-btn" class="btn stats-period-btn" type="button">الشهر</button>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-box"><span>الإجمالي</span><strong id="daily-total">0.00</strong></div>
+                <div class="stat-box"><span>المتوسط</span><strong id="daily-average">0.00</strong></div>
+                <div class="stat-box"><span>أعلى جرد</span><strong id="highest-record">0.00</strong></div>
+                <div class="stat-box"><span>عدد السجلات</span><strong id="total-records">0</strong></div>
+            </div>
+            <p id="stats-currency-note" class="stats-note"></p>
+            <div class="stats-chart-wrap"><canvas id="statsChart" aria-label="رسم الإحصائيات"></canvas></div>
+        </section>
     <div id="settings-modal">
-        <div class="modal-content">
+        <div class="modal-content settings-shell">
 
-            <!-- رأس نافذة الإعدادات الذهبي -->
-            <div
+            <!-- رأس نافذة الإعدادات -->
+            <div class="settings-header"
                 style="background: linear-gradient(135deg, var(--card-background), var(--card-background)); padding: 18px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; position: relative;">
                 <div
                     style="position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(135deg, var(--secondary-color) 0%, var(--primary-color) 40%, var(--text-color) 60%, var(--primary-color) 80%, var(--secondary-color) 100%);">
@@ -210,7 +222,7 @@
             </div>
 
             <!-- محتوى قابل للتمرير -->
-            <div style="overflow-y: auto; flex: 1; padding: 18px; min-height: 0;">
+            <div class="settings-scroll">
 
                 <div id="settings-menu">
                     <!-- شريط التبويب السلس -->
@@ -218,9 +230,9 @@
                         <button class="tab-btn" onclick="switchTab('account')"><i class="fas fa-user-circle"></i> حسابي</button>
                         <button class="tab-btn active" onclick="switchTab('general')"><i class="fas fa-sliders-h"></i> عام</button>
                         <button class="tab-btn" onclick="switchTab('appearance')"><i class="fas fa-palette"></i> المظهر</button>
-                        <button class="tab-btn" onclick="switchTab('data')"><i class="fas fa-database"></i> إدارة البيانات</button>
+                        <button class="tab-btn" onclick="switchTab('data')"><i class="fas fa-database"></i> البيانات</button>
                         <button class="tab-btn" onclick="switchTab('security')"><i class="fas fa-shield-alt"></i> الأمان</button>
-                        <button class="tab-btn" onclick="switchTab('about')"><i class="fas fa-info-circle"></i> حول التطبيق</button>
+                        <button class="tab-btn" onclick="switchTab('about')"><i class="fas fa-info-circle"></i> حول</button>
                         <button class="tab-btn" onclick="switchTab('feedback')"><i class="fas fa-comment-alt"></i> الملاحظات</button>
                     </div>
 
@@ -341,7 +353,6 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <p style="font-size: 0.82em; color: var(--text-muted); margin: 0 0 12px; font-weight: 750;">وصول فوري لأهم أدوات الطباعة والتقارير المالية ومشاركة اليومية:</p>
                                 <div class="general-grid">
                                     <button id="receipt-action-btn" class="action-btn-small"><i class="fas fa-receipt"
                                             style="color: #FFD700;"></i> إيصال كاشير</button>
@@ -367,7 +378,6 @@
                                 <div class="switch-container">
                                     <div>
                                         <span style="color: var(--text-color); font-weight: 850; display: block; font-size: 0.95em;"><i class="fas fa-save" style="color: var(--primary-color); margin-left: 6px;"></i> الحفظ التلقائي للبيانات</span>
-                                        <span style="font-size: 0.78em; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 700;">يحفظ الأرقام تلقائياً عند تغييرها لمنع فقدان البيانات</span>
                                     </div>
                                     <label class="royal-switch">
                                         <input type="checkbox" id="autosave-toggle" checked>
@@ -378,7 +388,6 @@
                                 <div class="switch-container" style="margin-top: 10px;">
                                     <div>
                                         <span style="color: var(--text-color); font-weight: 850; display: block; font-size: 0.95em;"><i class="fas fa-balance-scale" style="color: var(--primary-color); margin-left: 6px;"></i> مطابقة العهدة (مبيعات السيستم)</span>
-                                        <span style="font-size: 0.78em; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 700;">إظهار كارت كشف العجز والزيادة ومبيعات النظام بالشاشة الرئيسية</span>
                                     </div>
                                     <label class="royal-switch">
                                         <input type="checkbox" id="show-custody-card-toggle" onchange="toggleCustodyCardVisibility(this.checked)">
@@ -395,7 +404,6 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <p style="font-size: 0.82em; color: var(--text-muted); margin: 0 0 12px; font-weight: 750;">البيانات التي تُطبع في رأس وتذييل إيصال الكاشير الحراري لطابعات 80mm/58mm:</p>
                                 <div style="display: flex; flex-direction: column; gap: 12px;">
                                     <div>
                                         <label style="display: block; margin-bottom: 6px; font-size: 0.86em; font-weight: 850; color: var(--text-color);"><i class="fas fa-building" style="color: var(--primary-color); margin-left: 4px;"></i> اسم المحل / المنشأة:</label>
@@ -431,7 +439,6 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <p style="font-size: 0.82em; color: var(--text-muted); margin: 0 0 12px; font-weight: 750;">التبديل الفوري بين الوضع الفاتح الملكي النظيف والوضع الليلي المخملي الفاخر:</p>
                                 <button id="mode-toggle-btn" class="btn" style="width: 100%; padding: 14px; font-weight: 850; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.95em;">
                                     <i class="fas fa-moon"></i> الوضع الليلي / النهاري
                                 </button>
@@ -531,7 +538,6 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <p style="font-size: 0.82em; color: var(--text-muted); margin: 0 0 12px; font-weight: 750;">إخفاء فئات الفكة والمعدنية لتوفير المساحة وسرعة الإدخال:</p>
                                 <div style="display: flex; flex-direction: column; gap: 8px;">
                                     <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 12px 14px; background: var(--input-bg); border-radius: 12px; border: 1.5px solid var(--border-color);">
                                         <span style="color: var(--text-color); font-weight: 850; font-size: 0.9em;"><i class="fas fa-coins" style="color: #F59E0B; margin-left: 6px;"></i> إخفاء فئة 1 جنيه</span>
@@ -556,13 +562,6 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <div class="switch-container" style="margin-bottom: 14px;">
-                                    <span style="color: var(--text-color); font-weight: 850; font-size: 0.95em;"><i class="fas fa-eye" style="color: var(--primary-color); margin-left: 6px;"></i> إظهار الكارت بالشاشة الرئيسية</span>
-                                    <label class="royal-switch">
-                                        <input type="checkbox" id="show-custody-card-toggle-data" onchange="toggleCustodyCardVisibility(this.checked)">
-                                        <span class="switch-slider"></span>
-                                    </label>
-                                </div>
                                 <div>
                                     <label id="system-sales-label"
                                         style="display:block; margin-bottom:8px; color: var(--text-color); font-size: 0.88em; font-weight: 850;">مبيعات النظام الافتراضية (العهدة):</label>
@@ -578,8 +577,7 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <p style="font-size: 0.82em; color: var(--text-muted); margin: 0 0 12px; font-weight: 750;">تأمين سجلاتك وبياناتك المالية عبر مشاركة أو استيراد ملف النسخة الاحتياطية:</p>
-                                <div class="general-grid">
+                                <p class="backup-help">النسخة تشمل السجلات والمدخلات وبيانات المتجر والإعدادات، ولا تشمل كلمة المرور. عند الاستيراد هنحفظ نسخة من بياناتك الحالية الأول.</p><div class="general-grid">
                                     <button id="export-btn" class="action-btn-small"><i class="fas fa-share-alt"
                                             style="color: #10B981;"></i> مشاركة نسخة احتياطية</button>
                                     <button id="import-btn" class="action-btn-small"><i class="fas fa-upload"
@@ -647,11 +645,11 @@
                     <!-- تبويب حول البرنامج -->
                     <div id="tab-about" class="tab-pane">
                         <div class="neu-card" style="text-align: center; padding: 25px 15px;">
-                            <img src="icons/icon-192.png?v=6.1.0" alt="شعار حاسبة النقدية الملكي" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px; display: block; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); border: 2px solid var(--gold-primary);">
+                            <img src="icons/icon-192.png?v=6.4.0" alt="شعار حاسبة النقدية الملكي" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px; display: block; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); border: 2px solid var(--gold-primary);">
                             <h2
                                 style="margin: 0; font-size: 1.6em; background: var(--gold-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-weight: 900;">
                                 حاسبة النقدية الذكية Pro</h2>
-                            <p style="color: var(--primary-color); font-weight: 800; margin-top: 5px; font-size: 1em;">الإصدار الموحد V6.1.0 Pro الشامل ⭐</p>
+                            <p style="color: var(--primary-color); font-weight: 800; margin-top: 5px; font-size: 1em;">الإصدار V6.4.0 Pro</p>
 
                             <!-- كارت تثبيت التحديث على الشاشة الرئيسية -->
                             <div style="margin-top: 15px; padding: 12px 14px; text-align: right; background: var(--input-bg); border-radius: 16px; border: 1.5px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 10px;">
@@ -660,7 +658,7 @@
                                         <i class="fas fa-mobile-alt" style="color: var(--primary-color); margin-left: 6px;"></i> تثبيت التحديث على الشاشة
                                     </div>
                                     <div style="font-size: 0.78em; color: var(--text-muted); line-height: 1.4;">
-                                        تثبيت النسخة الرسمية الشاملة V6.1.0 على هاتفك كأنه تطبيق أصلي
+                                        تثبيت التطبيق على هاتفك
                                     </div>
                                 </div>
                                 <button type="button" onclick="showInstallUpdateGuide()" class="btn" style="padding: 6px 14px; font-size: 0.82em; font-weight: 850; border-radius: 12px; background: var(--primary-color); color: #fff; border: none; white-space: nowrap; cursor: pointer;">
@@ -668,241 +666,8 @@
                                 </button>
                             </div>
 
-                            <!-- بطاقة تحديثات اليوم -->
-                            <div style="margin-top: 15px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 15px; padding: 12px; text-align: right;">
-                                <div style="color: var(--primary-color); font-weight: bold; font-size: 0.9em; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-                                    <i class="fas fa-sparkles"></i> تحديثات الإصدار المعتمد V6.1.0 (أكتوبر 2026):
-                                </div>
-                                <ul style="list-style: none; padding: 0; margin: 0; font-size: 0.8em; line-height: 1.7; color: var(--text-color);">
-                                    <li>👑 <b>الشعار الملكي الذهبي الفخم:</b> اعتماد الأيقونة ثلاثية الأبعاد الجديدة لجميع مقاسات التطبيق.</li>
-                                    <li>📲 <b>تثبيت التحديث على الشاشة:</b> ميزة إضافة التطبيق للشاشة كأنه تطبيق أصلي بهويته الحديثة.</li>
-                                    <li>↩️ <b>زر التراجع الذكي (Undo):</b> حماية بيانات الكاشير واستعادة الأرقام فوراً عند التصفير بالخطأ.</li>
-                                    <li>📱 <b>تقرير تقفيل الخزينة لواتساب:</b> مشاركة مالية رسمية منسقة بتفقيط عربي ومطابقة العهدة.</li>
-                                    <li>📊 <b>لوحة إحصائيات تقفيل اليوم:</b> عرض إجمالي المقبوضات وعدد العمليات وأعلى جرد في السجل.</li>
-                                    <li>⛶ <b>ملء الشاشة الكامل (Fullscreen Mode):</b> تحويل التطبيق لتطبيق موبايل أصلي 100%.</li>
-                                    <li>🔔 <b>مركز الإشعارات والتحديثات:</b> سجل التحديثات الرسمية والتنبيهات السحابية المباشرة.</li>
-                                    <li>🛡️ <b>تخزين دائم وحماية البيانات (Persistent Storage):</b> حماية قاعدة البيانات وتعمل 100% Offline.</li>
-                                </ul>
-                            </div>
                         </div>
-
-                        <!-- سجل الإصدارات والتاريخ الكامل للتطبيق (Changelog History - Collapsible Accordions) -->
-                        <details class="neu-card settings-accordion" style="margin-top: 15px; text-align: right;">
-                            <summary class="neu-card-title">
-                                <span class="title-wrap"><i class="fas fa-history" style="color: var(--primary-color);"></i> <span>سجل وتاريخ الإصدارات (Changelog)</span></span>
-                                <i class="fas fa-chevron-down accordion-arrow"></i>
-                            </summary>
-                            <div class="accordion-content">
-                                <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.88em;">
-                                
-                                <!-- الإصدار الحالي V6.1.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #10B981; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);" open>
-                                    <summary style="font-weight: 900; color: #10B981; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>⭐ الإصدار V6.1.0 Pro (الحالي المعتمد)</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">22/10/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 👑 اعتماد الشعار الملكي الذهبي الفخم (3D Royal Gold) لكافة مقاسات الهواتف والتطبيق.<br>
-                                        • 📲 إضافة ميزة تثبيت التحديث الشامل على الشاشة الرئيسية مباشرة كأنه تطبيق أصلي.<br>
-                                        • ⚡ ترقية رقم الإصدار إلى V6.1.0 وتحديث كاش المتصفح لجميع المستخدمين فوراً.<br>
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار السابق V6.0.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #3B82F6; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color); margin-top: 6px;">
-                                    <summary style="font-weight: 900; color: #3B82F6; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>📦 الإصدار V6.0.0 Pro الشامل</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">22/10/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 🎯 توحيد كافة أجزاء ومكونات التطبيق تحت رقم الإصدار الشامل V6.0.0.<br>
-                                        • ↩️ تفعيل ميزة التراجع الذكي Undo لحماية الكاشير من فقدان الحسبة.<br>
-                                        • 📊 لوحة إحصائيات تقفيل اليوم بالوردية وحساب أعلى جرد ومجموع اليوميات.<br>
-                                        • 📱 صياغة رسمية لتقرير تقفيل الخزينة عبر واتساب مع التفقيط ومطابقة العهدة.<br>
-                                        • ⛶ زر ملء الشاشة الكامل لإخفاء أشرطة المتصفح والعمل كتطبيق أصلي.<br>
-                                        • 🔔 مركز الإشعارات والتحديثات السحابية الشامل.<br>
-                                    </div>
-                                </details>
-                                        • 🔍 محرك فحص الإصدارات التلقائي المستمر المتصل بـ GitHub Pages.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 5.2.2 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid var(--primary-color); border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: var(--primary-color); outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>🎨 الإصدار 5.2.2 Pro</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">17/08/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 🎨 اعتماد الأيقونة المجسمة 3D الاحترافية الجديدة لكافة المقاسات.<br>
-                                        • 🟢 تعميم زر (100 رزمة) لكافة الفئات بما فيها فئات الفكة والمعدنية (1، 0.50، 0.25).<br>
-                                        • 🛡️ تفعيل التخزين الدائم لحماية السجلات من المسح المؤقت.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 5.2.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid var(--primary-color); border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: var(--primary-color); outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>🧾 الإصدار 5.2.0 Pro</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">17/08/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 🧾 إطلاق نظام إيصال الكاشير الحراري لطابعات البلوتوث والـ POS (80mm/58mm).<br>
-                                        • 🔢 ترقيم تسلسلي تصاعدي دائم للإيصالات (REC-1, REC-2...).<br>
-                                        • ☀️ فرض الوضع الفاتح الملكي النظيف تلقائياً عند أول تشغيل.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 5.1.5 (تحديث 25/07) -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #8B5CF6; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #8B5CF6; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>💎 الإصدار 5.1.5 (العد الذكي والعهدة والحماية الشاملة)</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">25/07/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        <b>🪙 مميزات العد الذكي:</b><br>
-                                        • إيصال كاشير حراري فوري، حاسبة فئات النقدية، عد الأوراق التلقائي، دعم العملات وأسعار الصرف.<br><br>
-                                        <b>💼 المحفظة والعهدة:</b><br>
-                                        • فودافون كاش ومحافظ إلكترونية، إنستا باي (جميع البنوك)، مطابقة العهدة (عجز وزيادة)، آلة حاسبة رياضية بسجل.<br><br>
-                                        <b>🛡️ الحماية والتقارير:</b><br>
-                                        • حماية بكلمة مرور وقفل ذكي، تقارير ومشاركة واتساب، نسخ احتياطي واستيراد بيانات، دعم العمل الكامل بدون إنترنت (PWA).
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 5.1.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #3B82F6; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #3B82F6; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>⚡ الإصدار 5.1.0 Pro</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">10/06/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • ⚡ إضافة أزرار الرزم السريعة (100 ورقة) لعد الحزم النقدية بلمسة واحدة.<br>
-                                        • 📱 لوحة أرقام سريعة عائمة (Quick Numpad) مخصصة للهواتف الذكية.<br>
-                                        • 📝 نافذة تعديل وحذف السجلات اليومية المتجاوبة مع الشاشات الصغيرة.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 4.5.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #14B8A6; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #14B8A6; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>📊 الإصدار 4.5.0 (تصدير PDF والمشاركة والبحث)</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">15/05/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 📄 تصدير التقارير المالية والسجلات بصيغة PDF عالية الدقة.<br>
-                                        • 📲 مشاركة السجلات والتقارير اليومية عبر واتساب وتيليجرام بضغطة زر.<br>
-                                        • 🔍 ميزة البحث المتقدم وفلترة السجلات اليومية وخاصية "عرض الكل".<br>
-                                        • 🗑️ خاصية تصفير المربع السريع وإلغاء العمليات بسهولة.<br>
-                                        • 🛠️ إصلاحات عامة لبعض الأخطاء وتحسين الأداء.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 4.0.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #F59E0B; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #F59E0B; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>🔒 الإصدار 4.0.0 (الأمان والنسخ الاحتياطي والفئات المعدنية)</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">18/03/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 🔐 إنشاء تبويب الأمان والحماية برمز مرور وقفل ذكي.<br>
-                                        • 💾 خاصية النسخ الاحتياطي واستيراد/تصدير البيانات محلياً لمنع ضياع السجلات.<br>
-                                        • 🪙 إضافة فئات الفكة والمعدنية (1 جنيه، 0.50 نصف جنيه، 0.25 ربع جنيه) استجابة لطلب العملاء.<br>
-                                        • 🎨 تحسينات على واجهة المستخدم وتجربة الاستخدام.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 3.0.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #8B5CF6; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #8B5CF6; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>📱 الإصدار 3.0.0</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">01/02/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 📱 دعم المحفظة الإلكترونية والخزينة الرقمية (فودافون كاش، إنستا باي).<br>
-                                        • 💬 تقارير الواتساب الذكية للمطابقة والتسليم اليومي.<br>
-                                        • 🌐 دعم العملات وأسعار الصرف الفورية (دولار، يورو).
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 2.0.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #06B6D4; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #06B6D4; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>⚙️ الإصدار 2.0.0 (تحديث الأزرار والتحكم)</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">12/01/2026</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • ➕➖ إضافة أزرار الزيادة والنقصان السريعة (+ / -) بجانب كل فئة لتعديل الأعداد بلمسة واحدة.<br>
-                                        • 🧹 إضافة زر مسح الصف السريع (Clear Row) لتصفير الفئة فوراً.<br>
-                                        • 🛠️ إصلاحات برمجية شاملة وتحسين سرعة استجابة الحسابات.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار 1.5.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #EC4899; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #EC4899; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>📝 الإصدار 1.5.0 (الآلة الحاسبة والملاحظات)</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">25/12/2025</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 🧮 إنشاء وتبويب الآلة الحاسبة الرياضية المستقلة لإجراء العمليات الحسابية السريعة.<br>
-                                        • 📝 إنشاء قسم الملاحظات والشكاوى لإدارة الاقتراحات والإبلاغ عن أي مشاكل لحلها في البرنامج.<br>
-                                        • 🛠️ إصلاح بعض الأخطاء البرمجية وتحسين استقرار الواجهة.
-                                    </div>
-                                </details>
-
-                                <!-- الإصدار الأول 1.0.0 -->
-                                <details style="background: var(--input-bg); border-right: 4px solid #64748B; border-radius: 12px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border-color);">
-                                    <summary style="font-weight: 800; color: #64748B; outline: none; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-                                        <span>🚀 الإصدار الأول 1.0.0 (Launch)</span>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8em; color: var(--text-color); opacity: 0.7;">15/12/2025</span>
-                                            <i class="fas fa-chevron-down" style="font-size: 0.8em;"></i>
-                                        </div>
-                                    </summary>
-                                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color); color: var(--text-color); line-height: 1.6; font-size: 0.9em;">
-                                        • 🚀 الإطلاق الرسمي الأول للتطبيق.<br>
-                                        • 💵 حاسبة عد الفئات النقدية الأساسية وحساب الإجمالي تلقائياً.<br>
-                                        • 💾 حفظ السجلات اليومية محلياً.
-                                    </div>
-                                </details>
-
-                                </div>
-                            </div>
-                        </details>
-
+                        <div class="settings-about-note">عدّ النقدية، مطابقة العهدة، السجل اليومي، والتقارير — يعمل بدون إنترنت.</div>
                         <div class="neu-card"
                             style="margin-top: 15px; text-align: center; border: 1.5px dashed var(--border-color); padding: 18px; border-radius: 18px;">
                             <div style="font-size: 0.95em; font-weight: 900; color: var(--primary-color);">تم التطوير بكل ❤️ بواسطة عمرو إيهاب</div>
@@ -924,9 +689,6 @@
                                 <i class="fas fa-chevron-down accordion-arrow"></i>
                             </summary>
                             <div class="accordion-content">
-                                <p style="font-size: 0.84em; color: var(--text-muted); text-align: center; margin-bottom: 15px; font-weight: 750;">
-                                    رأيك يهمنا دائماً! ساعدنا في تحسين وتطوير التطبيق عبر إرسال اقتراحاتك أو الإبلاغ عن أي ملاحظة.
-                                </p>
                                 <label style="display:block; margin-bottom:6px; color: var(--text-color); font-size: 0.88em; font-weight: 850;">نوع الرسالة:</label>
                                 <select id="feedback-type" style="width: 100%; margin-bottom: 14px;">
                                     <option value="suggestion">💡 اقتراح ميزة جديدة</option>
@@ -1095,9 +857,17 @@
             <i class="fas fa-coins"></i>
             <span>الرئيسية</span>
         </button>
+        <button class="nav-item" onclick="handleBottomNav('history', this)">
+            <i class="fas fa-history"></i>
+            <span>السجل</span>
+        </button>
         <button class="nav-item" onclick="handleBottomNav('math', this)">
             <i class="fas fa-calculator"></i>
             <span>الآلة الحاسبة</span>
+        </button>
+        <button class="nav-item" onclick="handleBottomNav('stats', this)">
+            <i class="fas fa-chart-bar"></i>
+            <span>الإحصائيات</span>
         </button>
         <button class="nav-item" onclick="handleBottomNav('settings', this)">
             <i class="fas fa-cog"></i>
@@ -1114,7 +884,7 @@
                 <div style="font-size: 2.2em; margin-bottom: 4px;">🎉</div>
                 <h2 style="color: var(--primary-color); margin: 0; font-size: 1.4em; font-weight: 900;">تم إطلاق تحديث جديد!</h2>
                 <span style="display: inline-block; margin-top: 6px; background: rgba(255,51,75,0.15); color: var(--primary-color); padding: 4px 12px; border-radius: 12px; font-size: 0.85em; font-weight: 800; border: 1px solid var(--border-color);">
-                    الإصدار الموحد V6.1.0 Pro الشامل ⭐
+                    الإصدار V6.4.0 Pro
                 </span>
             </div>
 
@@ -1203,7 +973,9 @@
         </button>
     </div>
 
-    <script src="script.js?v=6.1.0"></script>
+    <script defer src="script.js?v=6.4.0"></script>
+    <script defer src="features.js?v=6.4.0"></script>
+    <script defer src="advanced.js?v=6.4.0"></script>
 </body>
 
 </html>

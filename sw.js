@@ -1,52 +1,21 @@
 // ===== رقم الإصدار ونظام الـ Cache - غيّره مع كل تحديث رئيسي =====
-const APP_VERSION = '6.1.0';
+const APP_VERSION = '6.4.0';
 const CACHE_NAME = `cash-calc-v${APP_VERSION}`;
 
 const STATIC_ASSETS = [
-    './',
-    './index.html',
     './index.html?v=' + APP_VERSION,
-    './style.css',
     './style.css?v=' + APP_VERSION,
-    './script.js',
     './script.js?v=' + APP_VERSION,
-    './manifest.json',
+    './features.css?v=' + APP_VERSION,
+    './features.js?v=' + APP_VERSION,
+    './advanced.css?v=' + APP_VERSION,
+    './advanced.js?v=' + APP_VERSION,
     './manifest.json?v=' + APP_VERSION,
-    './version.json',
-    './version.json?v=' + APP_VERSION,
-    './notifications.json',
-    './icons/icon-72.png',
-    './icons/icon-72.png?v=' + APP_VERSION,
-    './icons/icon-96.png',
-    './icons/icon-96.png?v=' + APP_VERSION,
-    './icons/icon-128.png',
-    './icons/icon-128.png?v=' + APP_VERSION,
-    './icons/icon-144.png',
-    './icons/icon-144.png?v=' + APP_VERSION,
-    './icons/icon-152.png',
-    './icons/icon-152.png?v=' + APP_VERSION,
-    './icons/icon-192.png',
     './icons/icon-192.png?v=' + APP_VERSION,
-    './icons/icon-384.png',
-    './icons/icon-384.png?v=' + APP_VERSION,
-    './icons/icon-512.png',
-    './icons/icon-512.png?v=' + APP_VERSION,
     './libs/cairo.css',
     './libs/font-awesome.min.css',
     './libs/sweetalert2.all.min.js',
-    './libs/html2canvas.min.js',
-    './libs/jspdf.umd.min.js',
-    './libs/chart.umd.min.js',
-    './libs/email.min.js',
-    './webfonts/fa-solid-900.woff2',
-    './webfonts/fa-solid-900.ttf',
-    './webfonts/fa-regular-400.woff2',
-    './webfonts/fa-brands-400.woff2',
-    './webfonts/cairo-400.ttf',
-    './webfonts/cairo-600.ttf',
-    './webfonts/cairo-700.ttf',
-    './webfonts/cairo-800.ttf',
-    './webfonts/cairo-900.ttf'
+    './webfonts/cairo-900.woff2'
 ];
 
 // ===== تثبيت Service Worker - يفعّل ويخزن كافة الأصول أوفلاين 100% =====
@@ -55,22 +24,9 @@ self.addEventListener('install', event => {
     // التخطي الفوري للانتظار لتفعيل الكود الجديد فوراً
     self.skipWaiting();
     event.waitUntil(
-        caches.open(CACHE_NAME).then(async cache => {
-            console.log(`[SW v${APP_VERSION}] 📦 التخزين المسبق لكافة ملفات وأيقونات التطبيق...`);
-            for (const url of STATIC_ASSETS) {
-                try {
-                    const req = new Request(url, { cache: 'reload' });
-                    const response = await fetch(req, { 
-                        mode: url.startsWith('http') && !url.includes(location.hostname) ? 'cors' : 'same-origin' 
-                    });
-                    if (response && (response.ok || response.type === 'opaque')) {
-                        await cache.put(url, response);
-                    }
-                } catch (err) {
-                    console.warn('[SW] Offline caching fallback for:', url, err);
-                }
-            }
-        })
+        caches.open(CACHE_NAME).then(cache => Promise.allSettled(
+            STATIC_ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' })))
+        ))
     );
 });
 
@@ -119,7 +75,7 @@ self.addEventListener('fetch', event => {
     }
 
     // 3. الأيقونات والمانفيست والملفات الحيوية - Network First مع التحديث الفوري للكاش
-    if (url.pathname.includes('/icons/') || url.pathname.includes('manifest.json')) {
+    if (event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
         event.respondWith(
             fetch(new Request(event.request.url, { cache: 'no-cache' })).then(networkResponse => {
                 if (networkResponse && networkResponse.status === 200) {
