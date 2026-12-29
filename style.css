@@ -6117,3 +6117,14 @@ body{height:auto!important;min-height:100dvh!important;overflow-y:visible!import
 #settings-modal .settings-scroll{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;min-height:0!important;flex:1 1 auto!important}
 .pin-overlay:not(.show),#quick-numpad-overlay[style*="display: none"],#backup-modal-overlay[style*="display: none"],#new-features-announcement[style*="display: none"],#settings-modal[style*="display: none"]{pointer-events:none!important}
 body.swal2-shown{overflow-y:auto!important;height:auto!important}
+
+/* History filter fix 6.4.2: date and search never overlap on portrait phones */
+#filter-container{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;overflow:visible!important}
+#filter-container>*{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;box-sizing:border-box!important}
+#filter-container>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important}
+#filter-container>div:first-child>i{flex:0 0 auto!important;margin:0!important}
+#date-filter-input{flex:1 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;min-height:52px!important;padding:10px 12px!important;box-sizing:border-box!important;direction:ltr!important;text-align:center!important;font-size:1rem!important}
+#search-input{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:52px!important;padding:10px 14px!important;box-sizing:border-box!important;font-size:1rem!important}
+#filter-container .filter-buttons-group{grid-column:1!important;display:grid!important;grid-template-columns:52px 52px 52px minmax(0,1fr)!important;gap:8px!important;width:100%!important}
+#filter-container .filter-buttons-group button{width:100%!important;min-width:0!important;min-height:52px!important;margin:0!important;box-sizing:border-box!important}
+@media(max-width:380px){#filter-container .filter-buttons-group{grid-template-columns:48px 48px 48px minmax(0,1fr)!important}}
