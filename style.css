@@ -5609,225 +5609,70 @@ details summary .fa-chevron-down {
     margin-top: 2px;
 }
 
-/* ==================================================== */
-/* 🔔 تصميم مركز الإشعارات والتحديثات (Notification Center) 🔔 */
-/* ==================================================== */
+/* 🔔 إشعارات بسيطة وصغيرة */
 .notif-center-swal-popup {
-    max-width: 94vw !important;
-    width: 440px !important;
-    padding: 16px 12px 14px !important;
-    border-radius: 24px !important;
+    width: min(92vw, 360px) !important;
+    max-width: 92vw !important;
+    padding: 14px !important;
+    border-radius: 20px !important;
     box-sizing: border-box !important;
-    overflow: hidden !important;
 }
-
 .notif-center-swal-popup .swal2-title {
-    font-size: 1.15em !important;
+    font-size: 1.05em !important;
     font-weight: 900 !important;
-    padding: 2px 0 10px 0 !important;
-    margin: 0 0 10px 0 !important;
-    color: var(--text-color) !important;
-    border-bottom: 1.5px solid var(--border-color) !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 6px !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    text-align: center !important;
-}
-
-.notif-center-container {
-    max-height: 60vh !important;
-    overflow-y: auto !important;
-    padding: 2px 4px !important;
-    direction: rtl !important;
-    text-align: right !important;
-    box-sizing: border-box !important;
-    width: 100% !important;
-}
-
-.notif-center-announcement {
-    background: rgba(239, 68, 68, 0.08) !important;
-    border: 1.5px solid #EF4444 !important;
-    border-radius: 16px !important;
-    padding: 12px 14px !important;
-    margin-bottom: 12px !important;
-    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.12) !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-}
-
-:root[data-theme="light"] .notif-center-announcement {
-    background: #FEF2F2 !important;
-    border-color: #F87171 !important;
-}
-
-/* كارت التحديث المنسدل التفاعلي (Accordion Card) */
-details.update-history-card {
-    background: var(--input-bg) !important;
-    border: 1.5px solid var(--border-color) !important;
-    border-radius: 16px !important;
-    margin-bottom: 10px !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-    transition: all 0.25s ease !important;
-}
-
-:root[data-theme="light"] details.update-history-card {
-    background: #F8FAFC !important;
-    border-color: #CBD5E1 !important;
-}
-
-details.update-history-card[open] {
-    border-color: var(--primary-color) !important;
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12) !important;
-}
-
-:root[data-theme="dark"] details.update-history-card[open] {
-    border-color: var(--gold-primary) !important;
-    box-shadow: 0 4px 14px rgba(212, 175, 55, 0.15) !important;
-}
-
-/* رأس الكارت القابل للنقر (Summary) */
-summary.update-card-summary {
-    list-style: none !important;
-    cursor: pointer !important;
-    padding: 12px 14px !important;
-    outline: none !important;
-    user-select: none !important;
-    display: block !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-}
-
-summary.update-card-summary::-webkit-details-marker {
-    display: none !important;
-}
-
-.update-card-top-row {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    flex-wrap: wrap !important;
-    gap: 6px !important;
-    margin-bottom: 8px !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-}
-
-.update-version-badge {
-    background: rgba(37, 99, 235, 0.12) !important;
-    color: var(--primary-color) !important;
-    padding: 3px 10px !important;
-    border-radius: 8px !important;
-    border: 1px solid rgba(37, 99, 235, 0.25) !important;
-    font-size: 0.8em !important;
-    font-weight: 850 !important;
-    white-space: nowrap !important;
-}
-
-:root[data-theme="dark"] .update-version-badge {
-    background: rgba(212, 175, 55, 0.15) !important;
-    color: var(--gold-primary) !important;
-    border-color: rgba(212, 175, 55, 0.3) !important;
-}
-
-.update-date-badge {
-    color: var(--text-muted) !important;
-    font-weight: 750 !important;
-    font-size: 0.8em !important;
-    background: rgba(148, 163, 184, 0.12) !important;
-    padding: 2px 8px !important;
-    border-radius: 6px !important;
-    white-space: nowrap !important;
-}
-
-.update-card-title-row {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    gap: 8px !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-}
-
-.update-card-title {
+    padding: 0 0 8px !important;
     margin: 0 !important;
-    font-size: 0.94em !important;
-    font-weight: 900 !important;
     color: var(--text-color) !important;
-    flex: 1 !important;
-    line-height: 1.4 !important;
-    text-align: right !important;
 }
-
-.update-card-chevron {
-    color: var(--primary-color) !important;
-    font-size: 0.85em !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 24px !important;
-    height: 24px !important;
-    border-radius: 50% !important;
-    background: rgba(37, 99, 235, 0.1) !important;
-    transition: transform 0.25s ease !important;
-    flex-shrink: 0 !important;
+.notif-simple {
+    direction: rtl;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    text-align: right;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 12px;
+    box-sizing: border-box;
 }
-
-:root[data-theme="dark"] .update-card-chevron {
-    color: var(--gold-primary) !important;
-    background: rgba(212, 175, 55, 0.15) !important;
+.notif-simple-icon {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--primary-color);
+    background: rgba(37, 99, 235, 0.12);
+    font-size: 1rem;
 }
-
-details.update-history-card[open] .update-card-chevron {
-    transform: rotate(180deg) !important;
+:root[data-theme="dark"] .notif-simple-icon {
+    color: var(--gold-primary);
+    background: rgba(212, 175, 55, 0.15);
 }
-
-/* محتوى التفاصيل المنسدلة */
-.update-card-content {
-    padding: 4px 14px 12px !important;
-    border-top: 1px dashed var(--border-color) !important;
-    margin-top: 4px !important;
-    background: rgba(0, 0, 0, 0.02) !important;
+.notif-simple-body { flex: 1; min-width: 0; }
+.notif-simple-body strong {
+    display: block;
+    color: var(--text-color);
+    font-size: 0.98em;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
 }
-
-:root[data-theme="dark"] .update-card-content {
-    background: rgba(255, 255, 255, 0.02) !important;
+.notif-simple-body p {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font-size: 0.9em;
+    font-weight: 700;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
 }
-
-.update-card-list {
-    margin: 8px 0 0 0 !important;
-    padding: 0 !important;
-    list-style: none !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 6px !important;
-}
-
-.update-card-list li {
-    display: flex !important;
-    align-items: flex-start !important;
-    gap: 8px !important;
-    font-size: 0.85em !important;
-    line-height: 1.55 !important;
-    color: var(--text-color) !important;
-    font-weight: 700 !important;
-    text-align: right !important;
-}
-
-.update-card-list li .check-bullet {
-    font-size: 0.9em !important;
-    flex-shrink: 0 !important;
-    margin-top: 2px !important;
-}
-
-.update-card-list li .item-text {
-    flex: 1 !important;
+.notif-simple-body small {
+    display: block;
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: 0.78em;
+    font-weight: 700;
 }
 
 /* ==================================================== */

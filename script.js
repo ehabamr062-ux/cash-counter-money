@@ -3900,79 +3900,19 @@ if (isFullBackup && result.isDenied) {
             }
         });
 
-        // --- 📢 نظام مركز الإشعارات والتحديثات الشامل (Notification & Updates Center) 📢 ---
-        const APP_UPDATES_HISTORY = [
-            {
-                version: "6.2.0",
-                date: "2026/10/22",
-                badge: "⭐ الإصدار الرسمي المعتمد",
-                title: "إطلاق الشعار الملكي الذهبي الفخم وتحديث الشاشة الرئيسية",
-                items: [
-                    "اعتماد الشعار الملكي الذهبي الفخم (3D Royal Gold) لجميع مقاسات التطبيق وأجهزة الموبايل.",
-                    "إضافة زر وخاصية تثبيت التحديث الشامل على الشاشة الرئيسية مباشرة.",
-                    "ترقية رقم الإصدار الشامل إلى V6.2.0 وتحديث كاش المتصفح تلقائياً."
-                ]
-            },
-            {
-                version: "6.0.0",
-                date: "2026/10/22",
-                badge: "⭐ الإصدار الموحد الشامل",
-                title: "الإصدار الموحد V6.0.0 الشامل لكافة الأجهزة والأنظمة",
-                items: [
-                    "توحيد رقم الإصدار الشامل V6.0.0 على مستوى النظام بالكامل.",
-                    "تفعيل زر التراجع الذكي (Undo) لحماية بيانات الكاشير واستعادة الأرقام فوراً عند التصفير بالخطأ.",
-                    "تقرير تقفيل الخزينة والوردية الفوري لواتساب بصيغة مالية رسمية وتفقيط عربي دقيق ومطابقة العهدة.",
-                    "لوحة إحصائيات تقفيل اليوم والوردية في السجل (إجمالي المقبوضات، عدد العمليات، أعلى جرد).",
-                    "زر ملء الشاشة الكامل (Fullscreen Mode) لتحويل التطبيق لتطبيق موبايل أصلي 100%.",
-                    "مركز الإشعارات والتحديثات السحابية الشامل مع سجل تواريخ التحديثات والأحدث دائماً في الأعلى.",
-                    "ضبط مسافات الأيقونات في الملف الشخصي وإلغاء أي تداخل للنصوص تماماً."
-                ]
-            },
-            {
-                version: "5.4.3",
-                date: "2026/10/22",
-                badge: "مستقر",
-                title: "تحسينات واجهة المستخدم ولوحة الأرقام",
-                items: [
-                    "حل مشكلة ألوان لوحة الأرقام (Numpad) في الوضع الفاتح والداكن وضمان وضوح كامل.",
-                    "إلغاء الإطارات المزدوجة في الملف الشخصي وفصل الأيقونات بمسافة كافية عن النصوص.",
-                    "إعادة توزيع أزرار ترحيل الناتج في الحاسبة (فودافون كاش، إنستا باي، العهدة) لتناسب الهواتف دون أي خروج للكلام.",
-                    "ضبط مربع معرف الجهاز (ID) وإظهار زر النسخ [نسخ] كاملاً بنسبة 100%."
-                ]
-            },
-            {
-                version: "5.4.2",
-                date: "2026/10/22",
-                badge: "مستقر",
-                title: "ضبط شريط التحكم العلوي ومربع التاريخ",
-                items: [
-                    "حل مشكلة تآكل أطراف مربع التاريخ على الهواتف الذكية وضمان وضوح الأيقونة والحدود.",
-                    "تضمين كافة المكتبات والخطوط محلياً ليعمل التطبيق بدون إنترنت 100% Offline."
-                ]
-            },
-            {
-                version: "5.4.1",
-                date: "2026/10/21",
-                badge: "مستقر",
-                title: "تطوير الحماية والاستجابة اللمسية",
-                items: [
-                    "حل حلقة فحص كلمة المرور المتكررة .",
-                    "إلغاء أي تأخير في الاستجابة اللمسية (0ms Tap Delay) وسلاسة النوافذ."
-                ]
-            },
-            {
-                version: "5.4.0",
-                date: "2026/10/20",
-                badge: "إصدار رئيسي",
-                title: "إطلاق الثيم الملكي والآلة الحاسبة الاحترافية",
-                items: [
-                    "إطلاق الوضع الفاتح والداكن الملكي بتصميم بنكي عصري ومريح للعين.",
-                    "إضافة الآلة الحاسبة المتقدمة وسجل العمليات الحسابية وإيصال الكاشير الحراري."
-                ]
-            }
-        ];
-
+        // --- 🔔 إشعارات بسيطة: آخر إشعار مهم بس ---
         let currentCloudNotification = null;
+        const escapeNotifText = (value) => String(value ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        const shortNotifText = (value, max = 180) => {
+            const text = String(value ?? '')
+                .replace(/<br\s*\/?>/gi, ' ')
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            return text.length > max ? text.slice(0, max - 1).trim() + '…' : text;
+        };
 
         async function checkForCloudNotifications(isManualClick = false) {
             const badge = document.getElementById('notif-badge');
@@ -3985,112 +3925,53 @@ if (isFullBackup && result.isDenied) {
                     const data = await response.json();
                     if (data && data.enabled) {
                         currentCloudNotification = data;
-                        const lastSeenId = AppStorage.getItem('last_seen_notification_id');
-                        const isNew = lastSeenId !== data.id;
-
-                        if (badge) {
-                            badge.style.display = isNew ? 'block' : 'none';
-                        }
-
-                        if (isManualClick || isNew) {
-                            showNotificationCenterModal(data);
-                            return;
-                        }
+                        const isNew = AppStorage.getItem('last_seen_notification_id') !== data.id;
+                        if (badge) badge.style.display = isNew ? 'block' : 'none';
+                        if (isManualClick || isNew) showNotificationCenterModal(data);
+                        return;
                     }
                 }
             } catch (e) {
-                console.log('[Notifications] وضع عدم الاتصال حالياً');
+                // أوفلاين: نعرض آخر إشعار معروف أو رسالة فاضية قصيرة
             }
-
-            if (isManualClick) {
-                showNotificationCenterModal(currentCloudNotification);
-            }
+            if (isManualClick) showNotificationCenterModal(currentCloudNotification);
         }
 
         function showNotificationCenterModal(cloudData = null) {
             const badge = document.getElementById('notif-badge');
-            playSound('success');
-
-            let announcementHTML = '';
             const activeNotif = cloudData || currentCloudNotification;
-            if (activeNotif && activeNotif.enabled) {
-                announcementHTML = `
-                    <div class="notif-center-announcement">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <span style="background: rgba(239, 68, 68, 0.15); color: #DC2626; padding: 3px 10px; border-radius: 8px; font-size: 0.82em; font-weight: 850; border: 1px solid rgba(239, 68, 68, 0.3);">
-                                ${activeNotif.badge || '📢 تنبيه إداري عاجل'}
-                            </span>
-                            ${activeNotif.date ? `<span style="font-size: 0.8em; color: var(--text-muted); font-weight: 700;">📅 بتاريخ ${activeNotif.date}</span>` : ''}
-                        </div>
-                        <h4 style="margin: 0 0 6px 0; font-size: 1em; font-weight: 900; color: #DC2626;">${activeNotif.title || 'إشعار جديد'}</h4>
-                        <p style="margin: 0; font-size: 0.9em; line-height: 1.6; color: var(--text-color); font-weight: 750;">
-                            ${activeNotif.message}
-                        </p>
-                    </div>
-                `;
-            }
-
-            const dynamicUpdates = (activeNotif && Array.isArray(activeNotif.updates)) ? activeNotif.updates : [];
-            const allUpdates = [...dynamicUpdates, ...APP_UPDATES_HISTORY];
-
-            const updatesHTML = allUpdates.map((up, index) => {
-                // فتح أحدث إصدار افتراضياً وطي الإصدارات السابقة لتبقى النافذة أنيقة ومدمجة
-                const isOpen = index === 0 ? 'open' : '';
-                return `
-                    <details class="update-history-card" ${isOpen}>
-                        <summary class="update-card-summary">
-                            <div class="update-card-top-row">
-                                <span class="update-version-badge">الإصدار v${up.version} • ${up.badge || 'تحديث جديد'}</span>
-                                <span class="update-date-badge">📅 ${up.date || 'اليوم'}</span>
-                            </div>
-                            <div class="update-card-title-row">
-                                <h4 class="update-card-title">${up.title}</h4>
-                                <span class="update-card-chevron"><i class="fas fa-chevron-down"></i></span>
-                            </div>
-                        </summary>
-                        <div class="update-card-content">
-                            <ul class="update-card-list">
-                                ${(up.items || []).map(item => `
-                                    <li>
-                                        <span class="check-bullet">✅</span>
-                                        <span class="item-text">${item}</span>
-                                    </li>
-                                `).join('')}
-                            </ul>
-                        </div>
-                    </details>
-                `;
-            }).join('');
+            const hasNotif = !!(activeNotif && activeNotif.enabled);
+            const title = hasNotif ? shortNotifText(activeNotif.title || 'إشعار جديد', 70) : 'مفيش إشعارات جديدة';
+            const message = hasNotif ? shortNotifText(activeNotif.message, 180) : 'كل حاجة تمام.';
+            const date = hasNotif && activeNotif.date ? shortNotifText(activeNotif.date, 24) : '';
 
             Swal.fire({
-                title: '🔔 مركز الإشعارات والتحديثات',
-                customClass: {
-                    popup: 'notif-center-swal-popup'
-                },
+                title: '🔔 الإشعارات',
+                customClass: { popup: 'notif-center-swal-popup' },
                 html: `
-                    <div class="notif-center-container">
-                        ${announcementHTML}
-                        <div style="font-size: 0.82em; font-weight: 850; color: var(--text-muted); margin: 4px 0 10px; text-align: right; display: flex; align-items: center; justify-content: space-between;">
-                            <span>📋 سجل التحديثات الرسمية:</span>
-                            <span style="font-size: 0.85em; opacity: 0.8;">(اضغط على العنوان للفتح / الغلق)</span>
+                    <div class="notif-simple">
+                        <div class="notif-simple-icon"><i class="fas fa-bell"></i></div>
+                        <div class="notif-simple-body">
+                            <strong>${escapeNotifText(title)}</strong>
+                            <p>${escapeNotifText(message)}</p>
+                            ${date ? `<small>${escapeNotifText(date)}</small>` : ''}
                         </div>
-                        ${updatesHTML}
-                    </div>
-                `,
-                confirmButtonText: 'إغلاق مركز الإشعارات ✅',
+                    </div>`,
+                confirmButtonText: 'تمام',
                 confirmButtonColor: 'var(--primary-color)',
                 background: 'var(--card-background)',
                 color: 'var(--text-color)',
-                showCloseButton: true
+                showCloseButton: true,
+                width: 'min(92vw, 360px)',
+                padding: '14px'
             }).then(() => {
-                if (activeNotif && activeNotif.id) {
+                if (hasNotif && activeNotif.id) {
                     AppStorage.setItem('last_seen_notification_id', activeNotif.id);
                 }
                 if (badge) badge.style.display = 'none';
             });
         }
 
-        // ربط زر الجرس في الهيدر العلوي
         document.getElementById('notifications-btn')?.addEventListener('click', () => {
             checkForCloudNotifications(true);
         });
@@ -4718,44 +4599,24 @@ if (isFullBackup && result.isDenied) {
             window.handleBottomNav = handleBottomNav;
             window.showThermalReceiptModal = showThermalReceiptModal;
 
-            // نافذة التحديث الجديد التلقائية الفخمة (تظهر مرة واحدة فقط عند كل تحديث جديد)
+            // تنبيه تحديث صغير مرة واحدة
             const lastSeenVersion = AppStorage.getItem('last_seen_app_update_version');
             if (lastSeenVersion !== CURRENT_APP_VERSION) {
                 setTimeout(() => {
-                    playSound('success');
                     Swal.fire({
-                        title: '🎉 تم إطلاق التحديث الجديد v' + CURRENT_APP_VERSION + '!',
-                        html: `
-                            <div style="text-align: right; direction: rtl; padding: 4px;">
-                                <div style="text-align: center; margin-bottom: 12px;">
-                                    <span style="display: inline-block; background: rgba(212,175,55,0.15); color: var(--gold-primary); padding: 5px 16px; border-radius: 14px; font-size: 0.9em; font-weight: 850; border: 1px solid var(--border-color);">
-                                        ⭐ أهم مميزات وتحسينات الإصدار v${CURRENT_APP_VERSION}
-                                    </span>
-                                </div>
-                                <div style="background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 14px; margin-bottom: 12px;">
-                                    <ul style="margin: 0; padding-right: 20px; font-size: 0.9em; line-height: 1.8; color: var(--text-color); font-weight: 750;">
-                                        <li>🔢 <b>لوحة أرقام واضحة تماماً:</b> حل اختفاء الأرقام في الوضع الفاتح وتوفير تباين عالي ووضوح كامل لكل الفئات.</li>
-                                        <li>📐 <b>ضبط الشريط العلوي:</b> حل مشكلة تآكل مربع التاريخ وملاءمة كل أحجام الهواتف.</li>
-                                        <li>📶 <b>وضع أوفلاين 100%:</b> تشغيل كامل للتطبيق بدون إنترنت نهائياً مع حفظ جميع المكتبات محلياً.</li>
-                                        <li>🔒 <b>حماية أمنية مطورة:</b> فك قفل فوري بكلمة المرور دون إعادة تحميل وحماية بكلمة المرور.</li>
-                                        <li>🔔 <b>نظام الإشعارات السحابية:</b> زر جرس جديد لمتابعة أحدث التنبيهات والتحديثات.</li>
-                                    </ul>
-                                </div>
-                                <p style="font-size: 0.85em; text-align: center; color: var(--text-muted); margin: 0; font-weight: 700;">
-                                    بياناتك وحساباتك محفوظة دائماً بأمان في قاعدة البيانات 🛡️
-                                </p>
-                            </div>
-                        `,
+                        title: 'فيه تحديث جديد',
+                        text: 'الإصدار ' + CURRENT_APP_VERSION + ' جاهز، وبياناتك محفوظة.',
                         icon: 'success',
-                        confirmButtonText: 'استكشف التحديث الآن 🚀',
+                        confirmButtonText: 'تمام',
                         confirmButtonColor: 'var(--primary-color)',
                         background: 'var(--card-background)',
                         color: 'var(--text-color)',
-                        showCloseButton: true
+                        width: 'min(92vw, 340px)',
+                        padding: '14px'
                     }).then(() => {
                         AppStorage.setItem('last_seen_app_update_version', CURRENT_APP_VERSION);
                     });
-                }, 1200);
+                }, 900);
             }
         });
 
@@ -4875,7 +4736,7 @@ if (isFullBackup && result.isDenied) {
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.4.5';
+        const CURRENT_APP_VERSION = '6.4.6';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {
