@@ -104,6 +104,7 @@ function persist(reason='vault-withdrawals'){
  vault=cleanVault(vault);
  S.setItem('vaultWithdrawalsV1',JSON.stringify(vault));
  window.scheduleLocalAutoBackup?.(reason);
+ document.dispatchEvent(new CustomEvent('cash-vault-changed',{detail:{reason}}));
 }
 function currentSession(create=false){
  const code=currency(),pid=profileId();
@@ -304,6 +305,42 @@ async function startNextDay(){
  session.date=today();touch(session);persist();renderVault();toast('بدأ يوم خزنة جديد');
 }
 
+function movements(options={}){
+ const pid=String(options.profileId||profileId());
+ const date=String(options.date||'');
+ const rows=[];
+ vault.sessions.forEach(session=>{
+  if(session.profileId!==pid)return;
+  session.withdrawals.filter(w=>!w.deletedAt).forEach(w=>{
+   const simpleDate=session.date;
+   if(date&&simpleDate!==date)return;
+   rows.push({
+    id:'vault-withdrawal:'+session.id+':'+w.id,
+    recordType:'vault-withdrawal',type:'vault-withdrawal',source:'vault',
+    profileId:session.profileId,profileName:session.profileName||'',currencyCode:session.currency,
+    simpleDate,timestamp:new Date(w.createdAt).toLocaleString('ar-EG'),createdAt:w.createdAt,updatedAt:w.updatedAt,
+    total:-w.amount,amount:w.amount,totalPapers:Object.values(w.counts||{}).reduce((a,b)=>a+Number(b||0),0),
+    details:w.counts||{},note:`سحب من الخزنة — ${w.person}${w.reason?' — '+w.reason:''}`,
+    person:w.person,reason:w.reason,status:w.status,sessionId:session.id,withdrawalId:w.id,
+    statusLabel:w.status==='reviewed'?'تمت مراجعة المدير ✅':'لسه للمراجعة ⏳'
+   });
+  });
+  if(session.status==='reviewed'&&session.review&&(!date||session.date===date)){
+   const t=totals(session);
+   rows.push({
+    id:'vault-review:'+session.id,recordType:'vault-review',type:'vault-review',source:'vault',
+    profileId:session.profileId,profileName:session.profileName||'',currencyCode:session.currency,
+    simpleDate:session.date,timestamp:new Date(session.review.reviewedAt).toLocaleString('ar-EG'),createdAt:session.review.reviewedAt,updatedAt:session.updatedAt,
+    total:0,amount:0,totalPapers:0,details:{},
+    note:`مراجعة مدير الخزنة — بداية ${fmt(session.openingAmount)}، سحب ${fmt(t.withdrawn)}، مفروض ${fmt(session.review.expectedRemaining)}، اتعد ${fmt(session.review.countedAmount)}، فرق ${session.review.difference>0?'+':''}${fmt(session.review.difference)}`,
+    person:session.review.reviewer,reason:'مراجعة آخر اليوم',status:'reviewed',sessionId:session.id,
+    statusLabel:'مراجعة مدير ✅',review:{...session.review,openingAmount:session.openingAmount,totalWithdrawn:t.withdrawn}
+   });
+  }
+ });
+ return rows.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
 function inject(){
  if(!$('vault-card')){
   const aside=$('aside-money-card');
@@ -404,6 +441,7 @@ window.CashVault={
  render:renderVault,
  totals:()=>totals(currentSession(false)),
  data:()=>cleanVault(vault),
+ movements,
  backupExtra:()=>({vaultWithdrawals:cleanVault(vault)}),
  restoreExtra:(x,mode='replace')=>{
   if(!x?.vaultWithdrawals)return;

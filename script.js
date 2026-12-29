@@ -1288,7 +1288,14 @@ window.AppStorage.initSync();
             // 3. التصفية حسب البحث
             historyToDisplay = historyToDisplay.filter(item => window.CashFeatures ? window.CashFeatures.matchesRecord(item, searchTerm) : true);
 
-            let totalSum = 0, maxHistoryTotal = 0; historyToDisplay.forEach(item => { const value = Number(item.total) || 0; totalSum += value; if (value > maxHistoryTotal) maxHistoryTotal = value; });
+            // حركات الخزنة افتراضية من مصدرها الواحد، فتظهر هنا من غير نسخها في سجل اليومية أو خصم مزدوج.
+            const vaultMovements = window.CashVault?.movements ? window.CashVault.movements({
+                profileId: AppStorage.getItem('activeCashProfileId') || 'default',
+                date: (filterDate && filterDate !== 'ALL') ? filterDate : ''
+            }).filter(item => window.CashFeatures ? window.CashFeatures.matchesRecord(item, searchTerm) : true) : [];
+            historyToDisplay = [...historyToDisplay, ...vaultMovements].sort((a,b) => String(b.createdAt || b.simpleDate || '').localeCompare(String(a.createdAt || a.simpleDate || '')));
+
+            let totalSum = 0, maxHistoryTotal = 0; historyToDisplay.filter(item => item.source !== 'vault').forEach(item => { const value = Number(item.total) || 0; totalSum += value; if (value > maxHistoryTotal) maxHistoryTotal = value; });
             const summaryDiv = document.getElementById('history-summary');
             const summarySpan = document.getElementById('history-total-sum');
 
@@ -1357,6 +1364,25 @@ window.AppStorage.initSync();
                 badgeHtml = '<div style="position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: var(--accent-color); color: var(--text-color); padding: 2px 8px; border-radius: 10px; font-size: 0.75em; font-weight: bold;">آخر عملية مسجلة</div>';
             }
 
+            if (item.source === 'vault') {
+                listItem.classList.add('vault-history-item');
+                const isReview = item.recordType === 'vault-review';
+                listItem.innerHTML = `
+                    <div class="history-info">
+                        <span class="history-date">${escapeHtml(item.timestamp)}</span>
+                        <span class="vault-history-badge">${isReview ? '👑 مراجعة مدير الخزنة' : '🏦 سحب من الخزنة'}</span>
+                        <span class="history-amount vault-history-amount">${isReview ? '—' : '-' + Math.abs(item.total).toFixed(2)}</span>
+                        ${item.totalPapers ? `<span class="history-papers">📄 ${item.totalPapers}</span>` : ''}
+                        ${item.profileName ? `<span class="history-profile-badge">🏪 ${escapeHtml(item.profileName)}</span>` : ''}
+                        <span class="history-note">${escapeHtml(item.note || '')}</span>
+                        <span class="vault-history-status">${escapeHtml(item.statusLabel || '')}</span>
+                    </div>
+                    <div class="history-actions vault-history-actions">
+                        <button class="vault-open-btn" title="فتح سحب من الخزنة"><i class="fas fa-vault"></i></button>
+                    </div>`;
+                return listItem;
+            }
+
             let digitalBadges = '';
             if (item.vodafone > 0) digitalBadges += '<span class="badge vodafone">فودافون</span>';
             if (item.instapay > 0) digitalBadges += '<span class="badge instapay">إنستا</span>';
@@ -1400,6 +1426,7 @@ window.AppStorage.initSync();
 
                 const li = btn.closest('li');
                 if (!li || !li.dataset.id) return;
+                if (btn.classList.contains('vault-open-btn')) { handleBottomNav('vault', null); return; }
                 const id = parseInt(li.dataset.id);
 
                 if (btn.classList.contains('receipt-btn-history')) {
@@ -1418,6 +1445,8 @@ const record = indexedRecord(id);
                 }
             });
         }
+
+        document.addEventListener('cash-vault-changed', () => loadHistory(document.getElementById('date-filter-input')?.value || 'ALL', document.getElementById('search-input')?.value.trim() || ''));
 
         // تم استعادة وظائف SweetAlert2 (مطلوب وجود مكتبة SweetAlert2 في <head>)
         function handleViewDetails(event) {
@@ -4026,7 +4055,7 @@ const history = indexedHistory();
             const historyCard = document.getElementById('history-card');
             const settingsModal = document.getElementById('settings-modal'); const statsCardEl=document.getElementById('stats-card'); if(statsCardEl)statsCardEl.hidden=true;
             const asideCardEl=document.getElementById('aside-money-card'); if(asideCardEl)asideCardEl.hidden=true;
-            const vaultCardEl=document.getElementById('vault-card'); if(vaultCardEl)vaultCardEl.hidden=true;
+            const vaultCardEl=document.getElementById('vault-card'); if(vaultCardEl)vaultCardEl.hidden=true; document.body.classList.toggle('vault-open',target==='vault');
 
             // إعادة تعيين العرض الافتراضي (إظهار الكل مؤقتاً)
             calcCard.style.display = 'block';
@@ -4681,7 +4710,7 @@ const history = indexedHistory();
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.6.0';
+        const CURRENT_APP_VERSION = '6.6.1';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {

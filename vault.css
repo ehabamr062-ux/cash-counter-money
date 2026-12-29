@@ -66,3 +66,12 @@
  .vault-denomination-row{grid-template-columns:66px 1fr 54px}.vault-denomination-value img{width:42px;height:28px}
  .vault-summary strong{font-size:.98em}.vault-actions{grid-template-columns:1fr}
 }
+
+/* Vault starts at top: hidden home container must not leave its bottom padding as a blank gap. */
+body.vault-open .container{display:none!important}
+#vault-card{margin:8px auto 110px!important}
+.vault-history-item{border-color:rgba(109,40,217,.45)!important;background:linear-gradient(135deg,rgba(109,40,217,.08),var(--card-background))!important}
+.vault-history-badge{display:inline-flex;padding:3px 9px;border-radius:999px;background:#6d28d9;color:#fff;font-weight:900;font-size:.82em}
+.vault-history-amount{color:#dc2626!important}
+.vault-history-status{flex-basis:100%;font-weight:900;color:var(--text-muted)}
+.vault-history-actions{grid-template-columns:44px!important}
