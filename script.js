@@ -1185,9 +1185,8 @@ window.AppStorage.initSync();
 
             document.getElementById('search-input').value = '';
 
-            let allHistory = [];
-            try { allHistory = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]'); } catch (e) {}
-            const hasToday = allHistory.some(item => item.simpleDate === localDate);
+            const allHistory = indexedHistory();
+            const hasToday = window.CashIndexes ? window.CashIndexes.query({date: localDate}).length > 0 : allHistory.some(item => item.simpleDate === localDate);
 
             if (hasToday) {
                 document.getElementById('date-filter-input').value = localDate;
@@ -1251,14 +1250,12 @@ window.AppStorage.initSync();
             }
         }
 
+        const indexedHistory = () => window.CashIndexes ? window.CashIndexes.getHistory() : (() => { try { const h = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]'); return Array.isArray(h) ? h : []; } catch (e) { return []; } })();
+        const indexedRecord = id => window.CashIndexes ? window.CashIndexes.byId(id) : indexedHistory().find(item => String(item.id) === String(id));
+
         // دالة تحميل وسجل البيانات اليومية المتكاملة
         function loadHistory(filterDate = null, searchTerm = '') {
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history:", e);
-            }
+            const history = indexedHistory();
             historyList.innerHTML = '';
 
             const todayDate = getTodayLocalDate();
@@ -1281,12 +1278,9 @@ window.AppStorage.initSync();
 
             // 2. التصفية حسب التاريخ المختار
             if (filterDate && filterDate !== 'ALL') {
-                const normFilter = filterDate.replace(/-0/g, '-');
-                historyToDisplay = history.filter(item => {
-                    if (!item.simpleDate) return false;
-                    const normItem = item.simpleDate.replace(/-0/g, '-');
-                    return item.simpleDate === filterDate || normItem === normFilter;
-                });
+                historyToDisplay = window.CashIndexes ? window.CashIndexes.query({date: filterDate}) : history.filter(item => item.simpleDate === filterDate);
+            } else if (window.CashIndexes && window.CashFeatures) {
+                historyToDisplay = window.CashIndexes.query({profileId: AppStorage.getItem('activeCashProfileId') || 'default'});
             } else {
                 historyToDisplay = history; // عرض الكل
             }
@@ -1294,7 +1288,7 @@ window.AppStorage.initSync();
             // 3. التصفية حسب البحث
             historyToDisplay = historyToDisplay.filter(item => window.CashFeatures ? window.CashFeatures.matchesRecord(item, searchTerm) : true);
 
-            const totalSum = historyToDisplay.reduce((sum, item) => sum + item.total, 0);
+            let totalSum = 0, maxHistoryTotal = 0; historyToDisplay.forEach(item => { const value = Number(item.total) || 0; totalSum += value; if (value > maxHistoryTotal) maxHistoryTotal = value; });
             const summaryDiv = document.getElementById('history-summary');
             const summarySpan = document.getElementById('history-total-sum');
 
@@ -1339,7 +1333,7 @@ window.AppStorage.initSync();
                 const maxSpan = document.getElementById('history-max-stat');
                 if (countSpan) countSpan.textContent = historyToDisplay.length + ' عملية';
                 if (maxSpan) {
-                    const maxVal = Math.max(...historyToDisplay.map(item => item.total));
+                    const maxVal = maxHistoryTotal;
                     maxSpan.textContent = maxVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م';
                 }
 
@@ -1409,9 +1403,7 @@ window.AppStorage.initSync();
                 const id = parseInt(li.dataset.id);
 
                 if (btn.classList.contains('receipt-btn-history')) {
-                    let history = [];
-                    try { history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]'); } catch (err) {}
-                    const record = history.find(r => r.id === id);
+const record = indexedRecord(id);
                     if (record) {
                         showThermalReceiptModal(record);
                     }
@@ -1430,13 +1422,7 @@ window.AppStorage.initSync();
         // تم استعادة وظائف SweetAlert2 (مطلوب وجود مكتبة SweetAlert2 في <head>)
         function handleViewDetails(event) {
             const id = typeof event === 'number' ? event : parseInt(event?.currentTarget?.closest('li')?.dataset?.id || event?.currentTarget?.dataset?.id || event);
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history for view:", e);
-            }
-            const record = history.find(item => item.id === id);
+            const record = indexedRecord(id);
 
             if (!record) return;
 
@@ -1447,13 +1433,8 @@ window.AppStorage.initSync();
         // ====== تم تعديل هذه الدالة لإضافة حقل "الزيادة/النقصان" ======
         async function handleEditRecord(event) {
             const id = typeof event === 'number' ? event : parseInt(event?.currentTarget?.closest('li')?.dataset?.id || event?.currentTarget?.dataset?.id || event);
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history for edit:", e);
-            }
-            const recordIndex = history.findIndex(item => item.id === id);
+            const history = [...indexedHistory()];
+            const recordIndex = window.CashIndexes ? window.CashIndexes.indexOfId(id) : history.findIndex(item => String(item.id) === String(id));
             const record = history[recordIndex];
 
             if (!record) return;
@@ -1699,13 +1680,7 @@ window.AppStorage.initSync();
 
         function handleShareRecord(event) {
             const id = typeof event === 'number' ? event : parseInt(event?.currentTarget?.closest('li')?.dataset?.id || event?.currentTarget?.dataset?.id || event);
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history for share:", e);
-            }
-            const record = history.find(item => item.id === id);
+            const record = indexedRecord(id);
 
             if (!record) return;
 
@@ -1738,13 +1713,7 @@ window.AppStorage.initSync();
                 cancelButtonText: 'إلغاء'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    let history = [];
-                    try {
-                        history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-                    } catch (e) {
-                        console.error("Error loading history for delete:", e);
-                    }
-                    history = history.filter(item => item.id !== id);
+const history = indexedHistory().filter(item => String(item.id) !== String(id));
                     AppStorage.setItem('cashCalculatorHistory', JSON.stringify(history));
                     const searchTerm = searchInput.value.trim();
                     loadHistory(dateFilterInput.value || null, searchTerm);
@@ -1841,13 +1810,7 @@ window.AppStorage.initSync();
                 varianceStatus: systemTotal > 0 ? (Math.abs(grandTotal-systemTotal)<0.01?'match':grandTotal>systemTotal?'surplus':'deficit') : 'none',
                 ...(window.CashFeatures?.recordMeta() || {profileId:'default',profileName:'العهدة الرئيسية'})
             };
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history for save:", e);
-            }
-            history.unshift(dayData);
+            const history = [dayData, ...indexedHistory()];
             // حفظ كافة السجلات التاريخية بأمان في IndexedDB دون تقييد بـ 100 عملية
             AppStorage.setItem('cashCalculatorHistory', JSON.stringify(history));
 
@@ -2049,21 +2012,23 @@ window.AppStorage.initSync();
         });
 
         // دالة موحدة لتبديل الوضع وتحديث الأيقونات في المكانين
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        const themeIcons = [document.querySelector('#mode-toggle-btn i'), document.querySelector('#header-mode-toggle i')].filter(Boolean);
+        let themeSwitchFrame = 0;
         function toggleAppTheme() {
             const html = document.documentElement;
-            const currentTheme = html.getAttribute('data-theme');
-            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            html.setAttribute('data-theme', newTheme);
-            AppStorage.setItem('theme', newTheme); const metaTheme=document.querySelector('meta[name="theme-color"]'); if(metaTheme)metaTheme.content=newTheme==='dark'?'#0A0607':'#ffffff';
-
-            // تحديث أيقونة الزر في الإعدادات والزر في الشاشة الرئيسية
+            const newTheme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+            cancelAnimationFrame(themeSwitchFrame);
+            html.classList.add('theme-switching');
+            html.dataset.theme = newTheme;
+            changeThemeColor(AppStorage.getItem('colorTheme') || 'purple');
             const iconClass = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-            if (document.querySelector('#mode-toggle-btn i')) document.querySelector('#mode-toggle-btn i').className = iconClass;
-            if (document.querySelector('#header-mode-toggle i')) document.querySelector('#header-mode-toggle i').className = iconClass;
-
-            // تحديث درجات السمة البصرية فوراً بناءً على الوضع الجديد
-            const savedColorTheme = AppStorage.getItem('colorTheme') || 'purple';
-            changeThemeColor(savedColorTheme);
+            themeIcons.forEach(icon => { icon.className = iconClass; });
+            if (themeMeta) themeMeta.content = newTheme === 'dark' ? '#0A0607' : '#ffffff';
+            AppStorage.setItem('theme', newTheme);
+            themeSwitchFrame = requestAnimationFrame(() => {
+                themeSwitchFrame = requestAnimationFrame(() => html.classList.remove('theme-switching'));
+            });
         }
 
         document.getElementById('mode-toggle-btn').addEventListener('click', toggleAppTheme);
@@ -2452,12 +2417,7 @@ window.AppStorage.initSync();
 
         // تصدير البيانات (JSON)
         document.getElementById('export-btn').addEventListener('click', () => {
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) { }
-
-            const userName = AppStorage.getItem('userName') || 'user';
+const userName = AppStorage.getItem('userName') || 'user';
             const userPhone = AppStorage.getItem('userPhone') || '';
             const userRole = AppStorage.getItem('userRole') || '';
             const userAvatar = AppStorage.getItem('userAvatar') || '👤';
@@ -2496,7 +2456,7 @@ window.AppStorage.initSync();
         // ====================================================
         window.generateFullBackupData = function () {
             const parse=(key,fallback)=>{try{const v=JSON.parse(AppStorage.getItem(key)||'');return v??fallback}catch(e){return fallback}};
-            const history=parse('cashCalculatorHistory',[]);
+            const history=indexedHistory();
             const keys=['selectedCurrency','selectedLanguage','theme','colorTheme','exchangeRate','soundEnabled','saveSoundEnabled','autoLocalBackupEnabled','showCustodyCard','systemTotal','hide_coin_1','hide_coin_05','hide_coin_025','autosaveEnabled','entryDate','lastReceiptCounter'];
             const settings={};keys.forEach(k=>{const v=AppStorage.getItem(k);if(v!==null)settings[k]=v});
             settings.currency=settings.selectedCurrency||'egp';settings.language=settings.selectedLanguage||'ar';settings.theme=settings.theme||'light';
@@ -2646,7 +2606,7 @@ window.AppStorage.initSync();
                             const details={}; if(i.details&&typeof i.details==='object'){Object.entries(i.details).slice(0,30).forEach(([k,v])=>{const n=Number(v);if(Number.isFinite(Number(k))&&Number.isFinite(n)&&n>=0)details[String(Number(k))]=n})}
                             return {id:Number.isFinite(Number(i.id))?Number(i.id):Date.now()+idx,receiptNumber:cleanText(i.receiptNumber,40),timestamp:cleanText(i.timestamp,40),simpleDate:/^\d{4}-\d{2}-\d{2}$/.test(i.simpleDate||'')?i.simpleDate:'',total:Number(i.total),totalPapers:Math.max(0,Number(i.totalPapers)||0),currency:cleanText(i.currency,20),currencyCode:['egp','usd','eur'].includes(String(i.currencyCode||'egp').toLowerCase())?String(i.currencyCode).toLowerCase():'egp',details,vodafone:Math.max(0,Number(i.vodafone)||0),instapay:Math.max(0,Number(i.instapay)||0),note:cleanText(i.note,500),systemTotal:Math.max(0,Number(i.systemTotal)||0),variance:Number.isFinite(Number(i.variance))?Number(i.variance):null,varianceStatus:['match','surplus','deficit','none'].includes(i.varianceStatus)?i.varianceStatus:'none',profileId:cleanText(i.profileId||'default',40),profileName:cleanText(i.profileName,60),storeName:cleanText(i.storeName,100)};
                         });
-                        const existingHistory = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
+                        const existingHistory = indexedHistory();
                         const backupInfo = isFullBackup
                             ? `<br><b>👤 الاسم:</b> ${escapeHtml(parsed.user?.name || '-')}<br><b>📅 تاريخ النسخة:</b> ${new Date(parsed.exportDate).toLocaleDateString('ar-EG')}`
                             : '';
@@ -2677,7 +2637,7 @@ window.AppStorage.initSync();
                                     const existingIds = new Set(existingHistory.map(i => i.id));
                                     const newItems = importedHistory.filter(i => !existingIds.has(i.id));
                                     finalHistory = [...existingHistory, ...newItems];
-                                    finalHistory.sort((a, b) => (Date.parse(b.simpleDate||b.timestamp)||0) - (Date.parse(a.simpleDate||a.timestamp)||0));
+                                    finalHistory = finalHistory.map(item => [Date.parse(item.simpleDate||item.timestamp)||0, item]).sort((a,b)=>b[0]-a[0]).map(pair=>pair[1]);
                                 } else {
                                     // استبدال كامل
                                     finalHistory = importedHistory;
@@ -2775,15 +2735,9 @@ if (isFullBackup && result.isDenied) {
 
         // تقرير الخزينة الرقمية الشهري
         document.getElementById('digital-report-btn').addEventListener('click', () => {
-            let history = [];
-            try { history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]'); } catch (e) { }
             const now = new Date();
-            const currentMonth = now.getMonth();
-            const currentYear = now.getFullYear();
-            const monthRecords = history.filter(item => {
-                const date = new Date(item.simpleDate);
-                return date.getMonth() === currentMonth && date.getFullYear() === currentYear;
-            });
+            const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const monthRecords = window.CashIndexes ? window.CashIndexes.query({from: `${monthKey}-01`, to: `${monthKey}-31`}) : indexedHistory().filter(item => String(item.simpleDate || '').startsWith(monthKey));
             let totalVodafone = 0, totalInstapay = 0;
             monthRecords.forEach(r => { totalVodafone += (r.vodafone || 0); totalInstapay += (r.instapay || 0); });
             const monthName = now.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
@@ -2818,12 +2772,7 @@ if (isFullBackup && result.isDenied) {
         // 📊 محرك تصدير السجلات إلى إكسل (Excel / CSV UTF-8 Engine)
         // ==========================================
         window.exportHistoryToExcel = function () {
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history for Excel export:", e);
-            }
+const history = indexedHistory();
 
             if (!history || history.length === 0) {
                 playSound('error');
@@ -3353,18 +3302,18 @@ if (isFullBackup && result.isDenied) {
 
         function localDateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
         function statsHistory(period='today'){
-            let history=[];try{history=JSON.parse(AppStorage.getItem('cashCalculatorHistory')||'[]')}catch(e){}
             const now=new Date();let from=localDateKey(now);
             if(period==='week'){const d=new Date(now);d.setDate(d.getDate()-6);from=localDateKey(d)}
             if(period==='month'){const d=new Date(now);d.setDate(d.getDate()-29);from=localDateKey(d)}
             const code=(AppStorage.getItem('selectedCurrency')||'egp').toLowerCase();
-            return history.filter(item=>item&&(window.CashFeatures?window.CashFeatures.matchesRecord(item,''):true)&&item.simpleDate>=from&&item.simpleDate<=localDateKey(now)&&((item.currencyCode||'egp').toLowerCase()===code)&&Number.isFinite(Number(item.total)));
+            const rows=window.CashIndexes?window.CashIndexes.query({profileId:AppStorage.getItem('activeCashProfileId')||'default',currencyCode:code,from,to:localDateKey(now)}):indexedHistory();
+            return rows.filter(item=>item&&(window.CashFeatures?window.CashFeatures.matchesRecord(item,''):true)&&Number.isFinite(Number(item.total)));
         }
         function updateStats(period = 'today') {
             const filteredHistory=statsHistory(period);
             const total=filteredHistory.reduce((sum,item)=>sum+Number(item.total),0);
             const average=filteredHistory.length?total/filteredHistory.length:0;
-            const highest=filteredHistory.length?Math.max(...filteredHistory.map(item=>Number(item.total))):0;
+            const highest=filteredHistory.reduce((max,item)=>Math.max(max,Number(item.total)||0),0);
             const fmt=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
             const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v};
             set('daily-total',fmt(total));set('daily-average',fmt(average));set('highest-record',fmt(highest));set('total-records',String(filteredHistory.length));
@@ -3377,13 +3326,6 @@ if (isFullBackup && result.isDenied) {
 
         async function renderChart(period) { await loadLib('libs/chart.umd.min.js');
             const canvas=document.getElementById('statsChart'); if(!canvas||typeof Chart==='undefined')return; const ctx=canvas.getContext('2d');
-            let history = [];
-            try {
-                history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
-            } catch (e) {
-                console.error("Error loading history for chart:", e);
-            }
-
             // تجهيز البيانات
             let labels = [];
             let data = [];
@@ -3412,27 +3354,24 @@ if (isFullBackup && result.isDenied) {
                 var bgColors = ['#28a745', '#6f42c1']; // أخضر للكاش، بنفسجي للرقمي
 
             } else if (period === 'week') {
-                // عرض آخر 7 أيام
+                const totalsByDate = new Map();
+                statsHistory(period).forEach(item => {const day=window.CashIndexes?window.CashIndexes.normalizeDate(item.simpleDate):item.simpleDate;totalsByDate.set(day, (totalsByDate.get(day) || 0) + Number(item.total || 0))});
                 for (let i = 6; i >= 0; i--) {
                     const d = new Date(now);
                     d.setDate(now.getDate() - i);
-                    const dateStr = localDateKey(d);
-                    const dayRecords = statsHistory(period).filter(item => item.simpleDate === dateStr);
-                    const dayTotal = dayRecords.reduce((sum, item) => sum + item.total, 0);
                     labels.push(d.toLocaleDateString('ar-EG', { weekday: 'short' }));
-                    data.push(dayTotal);
+                    data.push(totalsByDate.get(localDateKey(d)) || 0);
                 }
                 var chartType = 'bar';
                 var bgColors = getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim();
             } else if (period === 'month') {
+                const totalsByDate = new Map();
+                statsHistory(period).forEach(item => {const day=window.CashIndexes?window.CashIndexes.normalizeDate(item.simpleDate):item.simpleDate;totalsByDate.set(day, (totalsByDate.get(day) || 0) + Number(item.total || 0))});
                 for (let i = 29; i >= 0; i--) {
                     const d = new Date(now);
                     d.setDate(now.getDate() - i);
-                    const dateStr = localDateKey(d);
-                    const dayRecords = statsHistory(period).filter(item => item.simpleDate === dateStr);
-                    const dayTotal = dayRecords.reduce((sum, item) => sum + item.total, 0);
                     labels.push(d.getDate() + '/' + (d.getMonth() + 1));
-                    data.push(dayTotal);
+                    data.push(totalsByDate.get(localDateKey(d)) || 0);
                 }
                 var chartType = 'bar';
                 var bgColors = getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim();
@@ -3836,7 +3775,7 @@ if (isFullBackup && result.isDenied) {
             if (joinDateEl) joinDateEl.textContent = AppStorage.getItem('joinDate') || new Date().toLocaleDateString('ar-EG');
 
             try {
-                const history = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]');
+                const history = indexedHistory();
                 const recordsCountEl = document.getElementById('user-records-count');
                 if (recordsCountEl) recordsCountEl.textContent = history.length;
             } catch (e) { }
@@ -4121,7 +4060,7 @@ if (isFullBackup && result.isDenied) {
                 case 'aside':
                     calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
                     document.getElementById('math-calc-card').style.display='none';
-                    if(asideCardEl){asideCardEl.hidden=false;window.CashFeatures?.renderAsideMoney?.();asideCardEl.scrollIntoView({behavior:'smooth',block:'start'});}
+                    if(asideCardEl){asideCardEl.hidden=false;window.CashFeatures?.renderAsideMoney?.();window.scrollTo({top:0,behavior:'auto'});}
                     break;
                 case 'stats':
                     calcCard.style.display='none'; historyCard.style.display='none'; settingsModal.style.display='none';
@@ -4507,9 +4446,8 @@ if (isFullBackup && result.isDenied) {
             if (entryDateElem && !entryDateElem.value) entryDateElem.value = todayISO;
 
             // فحص السجلات: إذا وُجدت سجلات لليوم نعرضها، وإن لم توجد لكن توجد سجلات سابقة، نعرض السجلات السابقة فوراً لتفادي الرسالة الفارغة
-            let allHistory = [];
-            try { allHistory = JSON.parse(AppStorage.getItem('cashCalculatorHistory') || '[]'); } catch (e) {}
-            const hasToday = allHistory.some(item => item.simpleDate === todayISO);
+            const allHistory = indexedHistory();
+            const hasToday = window.CashIndexes ? window.CashIndexes.query({date: todayISO}).length > 0 : allHistory.some(item => item.simpleDate === todayISO);
 
             if (hasToday) {
                 if (dateFilterElem) dateFilterElem.value = todayISO;
@@ -4736,7 +4674,7 @@ if (isFullBackup && result.isDenied) {
         // ---------------------------------------------------------
         // PWA Service Worker ونظام التحديث التلقائي الذكي للإصدارات
         // ---------------------------------------------------------
-        const CURRENT_APP_VERSION = '6.4.6';
+        const CURRENT_APP_VERSION = '6.4.9';
 
         // دالة فحص ومقارنة الإصدارات السحابية
         async function checkForAppUpdates() {

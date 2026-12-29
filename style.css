@@ -6198,3 +6198,48 @@ h2{line-height:1.4!important;overflow-wrap:anywhere}
  .numpad-quick-multipliers{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .backup-actions{grid-template-columns:minmax(0,1fr)!important}
 }
+
+/* 6.4.7 — فلوس على جنب: multiple items, pinned first, no top gap */
+#aside-money-card{margin-top:calc(8px + env(safe-area-inset-top))!important;padding-top:14px!important}
+.aside-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.aside-head h2{margin:0!important;min-width:0;overflow-wrap:anywhere}
+.aside-add-btn{flex:0 0 auto;min-height:50px;border:0;border-radius:15px;background:var(--primary-color);color:#fff;font-family:Cairo,sans-serif;font-size:1rem;font-weight:950;padding:10px 16px}
+.aside-grand-total{margin:0 0 12px!important;padding:14px 12px!important}
+.aside-grand-total strong{font-size:clamp(1.55rem,8vw,2.1rem)!important}
+.aside-list{display:grid;gap:10px}
+.aside-empty{padding:22px 14px;border:1px dashed var(--border-color);border-radius:17px;background:var(--input-bg);color:var(--text-muted);font-weight:850;text-align:center;line-height:1.7}
+.aside-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px;border:1px solid var(--border-color);border-radius:18px;background:var(--input-bg);color:var(--text-color)}
+.aside-item.pinned{border:2px solid var(--primary-color);box-shadow:0 8px 24px rgba(0,0,0,.10)}
+.aside-item-main{min-width:0}.aside-item-title{display:flex;flex-wrap:wrap;align-items:center;gap:7px}.aside-item-title strong{font-size:1.12rem;overflow-wrap:anywhere}
+.aside-pin-badge{display:inline-block;padding:3px 8px;border-radius:999px;background:var(--primary-color);color:#fff;font-size:.76rem;font-weight:950}
+.aside-item-main p{margin:6px 0 0;color:var(--text-muted);font-weight:750;line-height:1.6;overflow-wrap:anywhere}
+.aside-item-main small{display:block;margin-top:6px;color:var(--text-muted);font-weight:750;line-height:1.5}
+.aside-item-amount{font-size:1.35rem;font-weight:950;text-align:center;overflow-wrap:anywhere}.aside-item-amount small{display:block;font-size:.78rem;color:var(--text-muted)}
+.aside-item-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.aside-item-actions button{min-height:48px;border:1px solid var(--border-color);border-radius:13px;background:var(--card-background);color:var(--text-color);font-family:Cairo,sans-serif;font-weight:900;padding:8px 4px;overflow-wrap:anywhere}
+.aside-item-actions button.danger{color:#dc2626}
+.aside-editor{margin-top:14px;padding:16px 12px;border:2px solid var(--primary-color);border-radius:19px;background:var(--card-background)}
+.aside-editor[hidden]{display:none!important}.aside-editor h3{margin:0 0 14px;font-size:1.2rem;overflow-wrap:anywhere}
+.aside-field-label{display:block;margin:0 0 8px;font-weight:900}
+.aside-editor-total{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px 10px;margin:16px 0;padding:14px 10px;border-radius:16px;background:var(--input-bg);border:1px solid var(--border-color);text-align:center}
+.aside-editor-total span{font-weight:850;color:var(--text-muted)}.aside-editor-total strong{font-size:1.45rem;overflow-wrap:anywhere}.aside-editor-total small{flex-basis:100%;color:var(--text-muted);font-weight:800}
+:root[data-theme="dark"] .aside-item,:root[data-theme="dark"] .aside-empty,:root[data-theme="dark"] .aside-editor-total{background:#171a23!important;color:var(--text-color)!important;border-color:var(--border-color)!important}
+:root[data-theme="dark"] .aside-add-btn,:root[data-theme="dark"] .aside-pin-badge{background:var(--primary-color)!important;color:#111827!important}
+@media(max-width:360px){.aside-head{align-items:stretch}.aside-add-btn{padding-inline:12px}.aside-item{grid-template-columns:minmax(0,1fr)}.aside-item-amount{text-align:right}.aside-item-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.aside-item-actions button{font-size:.86rem}}
+
+/* Denomination photos: fill the existing first column; no other row controls change. */
+.note-icon:has(.denomination-photo){width:64px!important;height:38px!important;border-radius:8px!important;padding:0!important;overflow:hidden!important;background:#fff!important}
+.note-icon:has(.denomination-photo.coin){width:48px!important;height:48px!important;border-radius:50%!important}
+.denomination-photo{width:100%!important;height:100%!important;object-fit:contain!important}
+@media(max-width:390px){
+ .note-icon:has(.denomination-photo){width:58px!important;height:36px!important}
+ .note-icon:has(.denomination-photo.coin){width:46px!important;height:46px!important}
+}
+@media(max-width:340px){
+ .note-icon:has(.denomination-photo){width:52px!important;height:32px!important}
+ .note-icon:has(.denomination-photo.coin){width:42px!important;height:42px!important}
+}
+
+
+/* Theme switch speed: one instant repaint, no hundreds of colour/shadow transitions. */
+html.theme-switching *,html.theme-switching *::before,html.theme-switching *::after{transition:none!important;animation-duration:.001ms!important}

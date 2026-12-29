@@ -1,5 +1,5 @@
 // ===== رقم الإصدار ونظام الـ Cache - غيّره مع كل تحديث رئيسي =====
-const APP_VERSION = '6.4.6';
+const APP_VERSION = '6.4.9';
 const CACHE_NAME = `cash-calc-v${APP_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
     './style.css?v=' + APP_VERSION,
     './script.js?v=' + APP_VERSION,
     './features.css?v=' + APP_VERSION,
+    './indexes.js?v=' + APP_VERSION,
     './features.js?v=' + APP_VERSION,
     './advanced.css?v=' + APP_VERSION,
     './advanced.js?v=' + APP_VERSION,

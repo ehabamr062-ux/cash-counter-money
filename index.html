@@ -21,24 +21,24 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#0A0607">
     <meta name="msapplication-TileColor" content="#0A0607">
-    <meta name="msapplication-TileImage" content="icons/icon-144.png?v=6.4.6">
+    <meta name="msapplication-TileImage" content="icons/icon-144.png?v=6.4.9">
 
     <!-- PWA Manifest -->
-    <link rel="manifest" href="manifest.json?v=6.4.6">
+    <link rel="manifest" href="manifest.json?v=6.4.9">
 
     <!-- Apple & Standard Icons (With Versioning) -->
-    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png?v=6.4.6">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.4.6">
-    <link rel="shortcut icon" href="icons/icon-192.png?v=6.4.6">
+    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png?v=6.4.9">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.4.9">
+    <link rel="shortcut icon" href="icons/icon-192.png?v=6.4.9">
 
     <!-- Local Fast & 100% Offline Libraries -->
     <link rel="stylesheet" href="libs/cairo.css">
     <link rel="stylesheet" href="libs/font-awesome.min.css">
     <script defer src="libs/sweetalert2.all.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=6.4.6">
-    <link rel="stylesheet" href="features.css?v=6.4.6">
-    <link rel="stylesheet" href="advanced.css?v=6.4.6">
+    <link rel="stylesheet" href="style.css?v=6.4.9">
+    <link rel="stylesheet" href="features.css?v=6.4.9">
+    <link rel="stylesheet" href="advanced.css?v=6.4.9">
 </head>
 
 <body>
@@ -200,36 +200,41 @@
         </section>
 
         <section id="aside-money-card" class="phase2-card aside-money-card" hidden aria-label="فلوس على جنب">
-            <h2><i class="fas fa-wallet"></i> فلوس على جنب</h2>
-            <p class="aside-money-help">اكتب المبلغ على طول، أو عدّه بالفئات. الحفظ تلقائي ويدخل في النسخة الاحتياطية.</p>
-            <div class="aside-mode-switch" role="group" aria-label="طريقة إدخال الفلوس على جنب">
-                <button id="aside-mode-direct" class="aside-mode-btn active" type="button">المبلغ على طول</button>
-                <button id="aside-mode-categories" class="aside-mode-btn" type="button">بالفئات</button>
+            <div class="aside-head">
+                <h2><i class="fas fa-wallet"></i> فلوس على جنب</h2>
+                <button id="aside-add-btn" class="aside-add-btn" type="button"><i class="fas fa-plus"></i> إضافة</button>
             </div>
-
-            <div id="aside-direct-panel" class="aside-panel">
-                <label for="aside-direct-amount">المبلغ المحطوط على جنب</label>
-                <div class="aside-direct-wrap">
-                    <input id="aside-direct-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
-                    <span id="aside-direct-currency">جنيه</span>
-                </div>
-            </div>
-
-            <div id="aside-categories-panel" class="aside-panel" hidden>
-                <div id="aside-denominations" class="aside-denominations"></div>
-            </div>
-
-            <label class="aside-note-label" for="aside-note">ملاحظة (اختياري)</label>
-            <input id="aside-note" class="aside-note" type="text" maxlength="120" placeholder="مثال: فلوس المورد / احتياطي">
-
-            <div class="aside-total-box" aria-live="polite">
-                <span>إجمالي الفلوس على جنب</span>
+            <div class="aside-total-box aside-grand-total" aria-live="polite">
+                <span>إجمالي كل الفلوس على جنب</span>
                 <strong id="aside-total">0.00 جنيه</strong>
-                <small id="aside-papers"></small>
+                <small id="aside-count"></small>
             </div>
-            <div class="aside-actions">
-                <button id="aside-save-btn" class="aside-save-btn" type="button"><i class="fas fa-save"></i> حفظ</button>
-                <button id="aside-clear-btn" class="aside-clear-btn" type="button"><i class="fas fa-trash-restore"></i> تصفير</button>
+            <div id="aside-list" class="aside-list" aria-live="polite"></div>
+            <div id="aside-editor" class="aside-editor" hidden>
+                <h3 id="aside-editor-title">إضافة فلوس على جنب</h3>
+                <label class="aside-field-label" for="aside-title">اسمها إيه؟</label>
+                <input id="aside-title" class="aside-note" type="text" maxlength="80" placeholder="مثال: فلوس المورد / احتياطي / إيجار">
+                <div class="aside-mode-switch" role="group" aria-label="طريقة إدخال الفلوس على جنب">
+                    <button id="aside-mode-direct" class="aside-mode-btn active" type="button">المبلغ على طول</button>
+                    <button id="aside-mode-categories" class="aside-mode-btn" type="button">بالفئات</button>
+                </div>
+                <div id="aside-direct-panel" class="aside-panel">
+                    <label for="aside-direct-amount">المبلغ المحطوط على جنب</label>
+                    <div class="aside-direct-wrap">
+                        <input id="aside-direct-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+                        <span id="aside-direct-currency">جنيه</span>
+                    </div>
+                </div>
+                <div id="aside-categories-panel" class="aside-panel" hidden>
+                    <div id="aside-denominations" class="aside-denominations"></div>
+                </div>
+                <label class="aside-note-label" for="aside-note">ملاحظة (اختياري)</label>
+                <input id="aside-note" class="aside-note" type="text" maxlength="120" placeholder="أي تفاصيل تحب تفتكرها">
+                <div class="aside-editor-total" aria-live="polite"><span>مبلغ العنصر ده</span><strong id="aside-editor-total">0.00 جنيه</strong><small id="aside-papers"></small></div>
+                <div class="aside-actions">
+                    <button id="aside-save-btn" class="aside-save-btn" type="button"><i class="fas fa-save"></i> حفظ</button>
+                    <button id="aside-cancel-btn" class="aside-clear-btn" type="button">إلغاء</button>
+                </div>
             </div>
             <p id="aside-saved-at" class="aside-saved-at"></p>
         </section>
@@ -691,11 +696,11 @@
                     <!-- تبويب حول البرنامج -->
                     <div id="tab-about" class="tab-pane">
                         <div class="neu-card" style="text-align: center; padding: 25px 15px;">
-                            <img src="icons/icon-192.png?v=6.4.6" alt="شعار حاسبة النقدية الملكي" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px; display: block; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); border: 2px solid var(--gold-primary);">
+                            <img src="icons/icon-192.png?v=6.4.9" alt="شعار حاسبة النقدية الملكي" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px; display: block; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35); border: 2px solid var(--gold-primary);">
                             <h2
                                 style="margin: 0; font-size: 1.6em; background: var(--gold-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-weight: 900;">
                                 حاسبة النقدية الذكية Pro</h2>
-                            <p style="color: var(--primary-color); font-weight: 800; margin-top: 5px; font-size: 1em;">الإصدار V6.4.6 Pro</p>
+                            <p style="color: var(--primary-color); font-weight: 800; margin-top: 5px; font-size: 1em;">الإصدار V6.4.9 Pro</p>
 
                             <!-- كارت تثبيت التحديث على الشاشة الرئيسية -->
                             <div style="margin-top: 15px; padding: 12px 14px; text-align: right; background: var(--input-bg); border-radius: 16px; border: 1.5px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 10px;">
@@ -930,7 +935,7 @@
                 <div style="font-size: 2.2em; margin-bottom: 4px;">🎉</div>
                 <h2 style="color: var(--primary-color); margin: 0; font-size: 1.4em; font-weight: 900;">تم إطلاق تحديث جديد!</h2>
                 <span style="display: inline-block; margin-top: 6px; background: rgba(255,51,75,0.15); color: var(--primary-color); padding: 4px 12px; border-radius: 12px; font-size: 0.85em; font-weight: 800; border: 1px solid var(--border-color);">
-                    الإصدار V6.4.6 Pro
+                    الإصدار V6.4.9 Pro
                 </span>
             </div>
 
@@ -1019,9 +1024,10 @@
         </button>
     </div>
 
-    <script defer src="script.js?v=6.4.6"></script>
-    <script defer src="features.js?v=6.4.6"></script>
-    <script defer src="advanced.js?v=6.4.6"></script>
+    <script defer src="script.js?v=6.4.9"></script>
+    <script defer src="indexes.js?v=6.4.9"></script>
+    <script defer src="features.js?v=6.4.9"></script>
+    <script defer src="advanced.js?v=6.4.9"></script>
 </body>
 
 </html>
