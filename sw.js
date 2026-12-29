@@ -1,7 +1,7 @@
 // حاسبة النقدية الذكية Pro — Offline 100%
 // لا يفعّل أي تحديث إلا بعد تنزيل كل ملفات النسخة الجديدة بنجاح،
 // حتى لا تختلط ملفات نسختين أو يفتح التطبيق ناقصاً من دون إنترنت.
-const APP_VERSION = '6.7.1';
+const APP_VERSION = '6.8.0';
 const CACHE_PREFIX = 'cash-calc-v';
 const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
 const APP_SHELL = './index.html';
@@ -23,6 +23,7 @@ const PRECACHE_URLS = [
     './advanced.js',
     './vault.js',
     './sync.js',
+    './qr.js',
     './firebase-messaging-sw.js',
     './manifest.json',
     './version.json',

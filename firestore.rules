@@ -1,6 +1,8 @@
 rules_version = '2';
 
 // حاسبة النقدية — مزامنة سحب الخزنة
+// الدخول بكود المحل بس مع حساب مجهول مربوط بالجهاز، من غير إيميل/كلمة سر.
+// الكود نفسه مش محفوظ هنا؛ مستند shopInvites اسمه SHA-256 بتاع الكود.
 // المدير: كل شيء داخل محله. الكاشير: يقرأ السحبات ويسجل/يعدل سحبه
 // وهو لسه للمراجعة فقط، ولا يقرأ مبلغ البداية أو مراجعة المدير.
 service cloud.firestore {
@@ -33,6 +35,35 @@ service cloud.firestore {
     function validRevision(value) {
       return value is int && value >= 1 && value <= 1000000000;
     }
+    function invitePath(inviteHash) {
+      return /databases/$(database)/documents/shopInvites/$(inviteHash);
+    }
+    function validInvite(shopId, role) {
+      return 'inviteHash' in request.resource.data
+        && request.resource.data.inviteHash is string
+        && request.resource.data.inviteHash.size() == 64
+        && exists(invitePath(request.resource.data.inviteHash))
+        && get(invitePath(request.resource.data.inviteHash)).data.shopId == shopId
+        && get(invitePath(request.resource.data.inviteHash)).data.role == role
+        && get(invitePath(request.resource.data.inviteHash)).data.active == true;
+    }
+
+    // بصمة كود المحل/الاسترداد. اللي معاه الكود بس يقدر يحسب اسم المستند
+    // ويقرأه؛ القائمة مقفولة، والمدير بس ينشئ/يلغي أكواد محله.
+    match /shopInvites/{inviteHash} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && isManager(request.resource.data.shopId)
+        && request.resource.data.role in ['cashier', 'manager']
+        && request.resource.data.active is bool;
+      allow update: if isManager(resource.data.shopId)
+        && request.resource.data.shopId == resource.data.shopId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.active is bool;
+      allow delete: if isManager(resource.data.shopId);
+    }
 
     match /shops/{shopId} {
       allow get: if isMember(shopId)
@@ -56,12 +87,31 @@ service cloud.firestore {
         allow create: if (
             signedIn()
             && memberUid == request.auth.uid
-            && request.resource.data.role == 'manager'
-            && get(shopPath(shopId)).data.ownerUid == request.auth.uid
+            && request.resource.data.active == true
+            && (
+              (request.resource.data.role == 'manager'
+                && get(shopPath(shopId)).data.ownerUid == request.auth.uid)
+              || validInvite(shopId, request.resource.data.role)
+            )
           ) || isManager(shopId);
-        allow update: if isManager(shopId)
-          && !(memberUid == get(shopPath(shopId)).data.ownerUid
-               && request.resource.data.role != 'manager');
+        allow update: if (
+            isManager(shopId)
+            && !(memberUid == get(shopPath(shopId)).data.ownerUid
+                 && request.resource.data.role != 'manager')
+          ) || (
+            // دخول/استرداد بالكود على نفس الجهاز، أو مسح بصمة الكود بعد الدخول.
+            signedIn()
+            && memberUid == request.auth.uid
+            && request.resource.data.active == true
+            && validInvite(shopId, request.resource.data.role)
+            && (request.resource.data.role == 'manager' || resource.data.active == true)
+          ) || (
+            signedIn()
+            && memberUid == request.auth.uid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.active == resource.data.active
+            && !('inviteHash' in request.resource.data)
+          );
         allow delete: if isManager(shopId)
           && memberUid != get(shopPath(shopId)).data.ownerUid;
 

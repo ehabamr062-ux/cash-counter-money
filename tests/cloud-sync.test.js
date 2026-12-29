@@ -52,3 +52,38 @@ assert.match(rules,/memberUid == request\.auth\.uid/);
 console.log('firebase defaults + web push tests passed');
 assert.doesNotMatch(appSw,/webfonts\/fa-/);
 console.log('offline precache has no missing webfont files');
+
+// Code-only sync + QR: no email/password fields, anonymous device account.
+(async () => {
+  const {normalizeCode,formatCode,isShopCode,randomCode,codeHash,extractCodeFromQr}=require('../sync.js');
+  const cashierCode=randomCode('cashier');
+  const managerCode=randomCode('manager');
+  assert.match(cashierCode,/^K(?:-[A-HJ-KM-NP-Z2-9]{4}){4}$/);
+  assert.match(managerCode,/^M(?:-[A-HJ-KM-NP-Z2-9]{4}){4}$/);
+  assert.strictEqual(isShopCode(cashierCode.toLowerCase()),true);
+  assert.strictEqual(formatCode(normalizeCode(cashierCode)),cashierCode);
+  assert.strictEqual(extractCodeFromQr(`CASHSHOP:${normalizeCode(cashierCode)}`),cashierCode);
+  assert.match(await codeHash(cashierCode),/^[a-f0-9]{64}$/);
+  assert.doesNotMatch(sync,/cloud-email|cloud-password|cloud-shop-id|cloud-cashier-uid|signInWithPassword|accounts:signUp', \{email/);
+  assert.match(sync,/accounts:signUp', \{returnSecureToken:true\}/);
+  assert.match(sync,/shopInvites\/\$\{hash\}/);
+  assert.match(sync,/BarcodeDetector/);
+  assert.match(sync,/getUserMedia/);
+  assert.match(sync,/CashQr\.svg/);
+  assert.match(rules,/match \/shopInvites\/\{inviteHash\}/);
+  assert.match(rules,/validInvite\(shopId, request\.resource\.data\.role\)/);
+  const qr=require('../qr.js');
+  const payload=`CASHSHOP:${normalizeCode(cashierCode)}`;
+  const modules=qr.matrix(payload);
+  assert.strictEqual(modules.length,29);
+  assert(modules.every(row=>row.length===29&&row.every(value=>value===0||value===1)));
+  assert.match(qr.svg(payload),/^<svg /);
+  const style=fs.readFileSync('style.css','utf8');
+  assert.match(style,/Settings\/profile fields: one border, icon separated from text/);
+  assert.match(style,/#settings-menu \.account-field-wrap>input\.account-field-input\{[\s\S]*?border:0!important/);
+  assert.match(style,/#settings-menu \.account-field-wrap>i\{[\s\S]*?position:static!important/);
+  const index=fs.readFileSync('index.html','utf8');
+  assert.match(index,/qr\.js\?v=6\.8\.0/);
+  assert.match(appSw,/\.\/qr\.js/);
+  console.log('code-only sync + QR + settings fields tests passed');
+})().catch(error => { console.error(error); process.exit(1); });

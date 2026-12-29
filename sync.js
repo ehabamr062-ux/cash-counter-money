@@ -6,6 +6,9 @@
  * المزامنة تدمج كل يوم وكل سحبة لوحدها بالمراجعة revision، والحذف
  * ينتقل كعلامة deletedAt حتى لا ترجع سحبة محذوفة من جهاز آخر.
  * مبلغ البداية ومراجعة المدير في مستند private لا يقرأه الكاشير.
+ * الدخول بكود المحل بس: حساب Firebase مجهول مربوط بالجهاز، من غير
+ * إيميل أو كلمة سر. الكود نفسه مش بيتحفظ في Firestore؛ بيتحفظ SHA-256
+ * بتاعه بس في shopInvites، والمدير يقدر يغيّره أو يلغيه.
  */
 const S = typeof window !== 'undefined' ? window.AppStorage : null;
 const $ = id => document.getElementById(id);
@@ -32,20 +35,73 @@ const parse = (k, f) => { try { const v = JSON.parse(S?.getItem(k) || ''); retur
 const nowIso = () => new Date().toISOString();
 const uid = () => 'cash-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
 
+/* ---------- Shop codes: code only, no email/password ---------- */
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // من غير I/L/O/0/1 عشان ما تتلخبطش
+function normalizeCode(value) {
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+    .replace(/^CASHSHOP/, '');
+}
+function formatCode(value) {
+  const code = normalizeCode(value);
+  if (!/^[KM][A-HJ-KM-NP-Z2-9]{16}$/.test(code)) return code;
+  return `${code[0]}-${code.slice(1, 5)}-${code.slice(5, 9)}-${code.slice(9, 13)}-${code.slice(13)}`;
+}
+function isShopCode(value) { return /^[KM][A-HJ-KM-NP-Z2-9]{16}$/.test(normalizeCode(value)); }
+function randomCode(role) {
+  const prefix = role === 'manager' ? 'M' : 'K';
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  // 248 = أكبر مضاعف لطول الأبجدية (31) تحت 256، عشان الاختيار يبقى متوازن.
+  let out = prefix;
+  let i = 0;
+  while (out.length < 17) {
+    if (i >= bytes.length) { crypto.getRandomValues(bytes); i = 0; }
+    const byte = bytes[i++];
+    if (byte < 248) out += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+  }
+  return formatCode(out);
+}
+async function codeHash(value) {
+  const code = normalizeCode(value);
+  if (!isShopCode(code)) throw new Error('الكود مش مظبوط. انسخه زي ما هو أو امسح QR تاني.');
+  if (!crypto.subtle) throw new Error('المتصفح ده مش بيدعم حماية الكود. افتح التطبيق من رابطه الآمن وحاول تاني.');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`cash-counter-money:${code}`));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+function derivedShopName() {
+  return String(S?.getItem('storeName') || window.CashFeatures?.activeProfile?.()?.name || config.shopName || 'محلي').trim().slice(0, 80) || 'محلي';
+}
+function derivedDisplayName(role) {
+  const selected = $('cloud-display-name')?.value?.trim();
+  return String(selected || config.displayName || S?.getItem('userName') || (role === 'manager' ? 'المدير' : 'كاشير')).trim().slice(0, 80)
+    || (role === 'manager' ? 'المدير' : 'كاشير');
+}
+function extractCodeFromQr(text) {
+  const raw = String(text || '').trim().toUpperCase();
+  const match = raw.match(/(?:CASHSHOP[:/])?\b([KM](?:-?[A-HJ-KM-NP-Z2-9]{4}){4})\b/);
+  return match ? formatCode(match[1]) : '';
+}
+
 const storedConfig = parse(CONFIG_KEY, {});
 let config = {
   ...DEFAULT_FIREBASE_CONFIG,
   shopId:storedConfig.shopId || '', shopName:storedConfig.shopName || '',
-  displayName:storedConfig.displayName || '', email:storedConfig.email || ''
+  displayName:storedConfig.displayName || '',
+  // أكواد المدير بتتحفظ على جهازه بس عشان يعرضها/ينسخها، ومش بتدخل النسخة الاحتياطية.
+  inviteCode:storedConfig.inviteCode || '', inviteHash:storedConfig.inviteHash || '',
+  recoveryCode:storedConfig.recoveryCode || '', recoveryHash:storedConfig.recoveryHash || ''
 };
 let session = parse(SESSION_KEY, null);
 let remoteRole = S?.getItem(ROLE_KEY) || '';
-let status = {state:'setup', text:'Firebase مربوط جاهز. سجّل الدخول واعمل المحل أو اكتب رقم المحل عشان المزامنة تشتغل.', lastSyncAt:null, pending:0};
+let status = {state:'setup', text:'المزامنة بالكود بس. المدير يعمل محل ويطلع كود، والكاشير يدخل الكود أو يمسح QR.', lastSyncAt:null, pending:0};
 let syncing = false;
 let debounceTimer = null;
 let pushStatusText = '';
 let messagingContextPromise = null;
 let foregroundPushBound = false;
+let membersCache = [];
+let qrStream = null;
+let qrScanTimer = null;
 
 function saveConfig() { S?.setItem(CONFIG_KEY, JSON.stringify(config)); }
 function saveSession() {
@@ -66,8 +122,8 @@ function setStatus(state, text) {
 }
 function statusText() {
   const p = pendingCount();
-  if (!session) return 'Firebase مربوط جاهز. سجّل الدخول من هنا، وبيانات الخزنة شغالة محلياً وأوفلاين لحد ما تربط المحل.';
-  if (!configured()) return 'Firebase مربوط جاهز. المدير يعمل محل جديد، والكاشير يكتب رقم المحل اللي المدير يبعته له.';
+  if (!session) return 'الدخول بالكود بس، من غير إيميل أو كلمة سر. المدير يعمل محل ويطلع كود، والكاشير يدخل الكود أو يمسح QR.';
+  if (!configured()) return 'الجهاز مربوط، ولسه محتاج كود محل. المدير يعمل محل جديد، والكاشير يدخل الكود اللي المدير يبعته له.';
   if (!navigator.onLine) return `أوفلاين — الشغل محفوظ على الجهاز${p ? `، وفيه ${p} حركة مستنية المزامنة` : ''}.`;
   return status.text + (p ? ` (${p} مستنية)` : '');
 }
@@ -105,39 +161,29 @@ async function authRequest(path, body) {
 }
 function authError(code) {
   const map = {
-    EMAIL_EXISTS:'الإيميل ده عنده حساب. دوس دخول بدل إنشاء حساب.',
-    EMAIL_NOT_FOUND:'الإيميل ده مش متسجل. دوس إنشاء حساب الأول.',
-    INVALID_PASSWORD:'كلمة السر غلط.',
-    INVALID_LOGIN_CREDENTIALS:'الإيميل أو كلمة السر غلط.',
-    WEAK_PASSWORD:'كلمة السر قصيرة، خليها 6 حروف أو أرقام على الأقل.',
-    OPERATION_NOT_ALLOWED:'فعّل تسجيل الدخول بالإيميل وكلمة السر في Firebase Authentication.',
+    OPERATION_NOT_ALLOWED:'دخول الجهاز المجهول لسه مش مفعّل في Firebase Authentication. فعّل Anonymous مرة واحدة، وبيانات الخزنة المحلية زي ما هي.',
     TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كتير. استنى شوية وحاول تاني.'
   };
-  return map[String(code || '').split(' ')[0]] || 'حصلت مشكلة في تسجيل الدخول. راجع بيانات Firebase وحاول تاني.';
+  return map[String(code || '').split(' ')[0]] || 'حصلت مشكلة في ربط الجهاز بالمزامنة. اتأكد من النت وحاول تاني.';
 }
-async function signInOrUp(create) {
-  readForm();
-  const email = String(config.email || '').trim();
-  const password = $('cloud-password')?.value || '';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('اكتب إيميل صحيح.');
-  if (password.length < 6) throw new Error('كلمة السر لازم تكون 6 على الأقل، وبتتكتب هنا في التطبيق بس.');
-  const data = await authRequest(create ? 'accounts:signUp' : 'accounts:signInWithPassword', {email, password, returnSecureToken:true});
-  session = {uid:data.localId, email:data.email || email, idToken:data.idToken, refreshToken:data.refreshToken, expiresAt:Date.now() + Number(data.expiresIn || 3600) * 1000};
-  saveConfig(); saveSession();
-  if ($('cloud-password')) $('cloud-password').value = '';
-  setStatus('signed-in', 'اتسجل الدخول. كمّل ربط المحل وبعدها دوس مزامنة الآن.');
-  renderStatus();
-  savePushTokenToCloud().catch(() => {});
+async function ensureAnonymousSession() {
+  if (session?.uid && session?.refreshToken) return session;
+  // حساب مجهول مربوط بالجهاز ده بس؛ مفيش إيميل ولا كلمة سر من المستخدم.
+  const data = await authRequest('accounts:signUp', {returnSecureToken:true});
+  session = {uid:data.localId, anonymous:true, idToken:data.idToken, refreshToken:data.refreshToken,
+    expiresAt:Date.now() + Number(data.expiresIn || 3600) * 1000};
+  saveSession();
+  return session;
 }
 async function ensureToken() {
-  if (!session?.refreshToken) throw new Error('سجّل الدخول الأول.');
+  if (!session?.refreshToken) throw new Error('ادخل بكود المحل الأول.');
   if (session.idToken && session.expiresAt > Date.now() + 60000) return session.idToken;
   const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(config.apiKey)}`, {
     method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
     body:new URLSearchParams({grant_type:'refresh_token', refresh_token:session.refreshToken})
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) { session = null; saveSession(); throw new Error('انتهت جلسة الدخول. سجّل الدخول تاني، وبياناتك المحلية زي ما هي.'); }
+  if (!res.ok) { session = null; saveSession(); throw new Error('ربط الجهاز انتهى. ادخل بكود المحل تاني، وبياناتك المحلية زي ما هي.'); }
   session = {...session, uid:data.user_id || session.uid, idToken:data.id_token, refreshToken:data.refresh_token || session.refreshToken, expiresAt:Date.now() + Number(data.expires_in || 3600) * 1000};
   saveSession();
   return session.idToken;
@@ -153,7 +199,7 @@ async function fsRequest(path, options = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = data?.error?.message || '';
-    if (res.status === 403) throw new Error('Firebase رفض الصلاحية. اتأكد إن قواعد الأمان منشورة وإن المدير ضاف حسابك للمحل.');
+    if (res.status === 403) throw new Error('Firebase رفض الصلاحية. اتأكد إن قواعد الأمان الجديدة منشورة، وإن الكود لسه شغال ومش ملغي، وإن المدير ما وقفش الجهاز ده.');
     if (res.status === 400) throw new Error('Firebase رفض البيانات. راجع قواعد الأمان وحاول تاني.');
     throw new Error(msg || 'المزامنة ما كملتش. الشغل محفوظ محلياً وهيتحاول تاني.');
   }
@@ -181,29 +227,201 @@ async function patchDoc(path, obj, deleteFields = []) {
   return fsRequest('/' + encPath(path) + '?' + q, {method:'PATCH', body:JSON.stringify({fields})});
 }
 
+async function writeInvite(role, code) {
+  const hash = await codeHash(code);
+  await patchDoc(`shopInvites/${hash}`, {
+    shopId:config.shopId, role, active:true, createdBy:session.uid,
+    createdAt:nowIso(), updatedAt:nowIso()
+  });
+  return hash;
+}
+async function disableInvite(hash) {
+  if (!hash) return;
+  await patchDoc(`shopInvites/${hash}`, {active:false, updatedAt:nowIso(), disabledBy:session.uid});
+}
+async function ensureManagerCodes() {
+  if (!config.inviteCode || !config.inviteHash) {
+    config.inviteCode = randomCode('cashier');
+    config.inviteHash = await writeInvite('cashier', config.inviteCode);
+  }
+  if (!config.recoveryCode || !config.recoveryHash) {
+    config.recoveryCode = randomCode('manager');
+    config.recoveryHash = await writeInvite('manager', config.recoveryCode);
+  }
+  saveConfig();
+}
 async function createShop() {
   readForm();
-  if (!session) throw new Error('سجّل الدخول الأول بحساب المدير.');
+  await ensureAnonymousSession();
+  config.shopName = derivedShopName();
+  config.displayName = derivedDisplayName('manager');
   if (!config.shopId) config.shopId = uid();
   const shopPath = `shops/${config.shopId}`;
-  const existing = await getDoc(shopPath);
-  if (existing && existing.ownerUid !== session.uid) throw new Error('رقم المحل ده مربوط بمدير تاني.');
-  await patchDoc(shopPath, {name:config.shopName || 'محلي', ownerUid:session.uid, showRemainingToAll:!!window.CashVault?.data?.().settings?.showRemainingToAll, createdAt:existing?.createdAt || nowIso(), updatedAt:nowIso()});
-  await patchDoc(`${shopPath}/members/${session.uid}`, {role:'manager', displayName:config.displayName || 'المدير', email:session.email, active:true, createdAt:nowIso(), updatedAt:nowIso()});
+  const existing = await getDoc(shopPath).catch(() => null);
+  if (existing && existing.ownerUid !== session.uid && remoteRole !== 'manager') {
+    // جهاز جديد على محل قديم: ما نعملش محل فوقه، كود الاسترداد هو الطريق.
+    throw new Error('المحل ده موجود على جهاز مدير تاني. ادخل بكود استرداد المدير، أو اعمل محل جديد من جهاز فاضي.');
+  }
+  await patchDoc(shopPath, {name:config.shopName, ownerUid:existing?.ownerUid || session.uid,
+    showRemainingToAll:!!window.CashVault?.data?.().settings?.showRemainingToAll,
+    createdAt:existing?.createdAt || nowIso(), updatedAt:nowIso()});
+  await patchDoc(`${shopPath}/members/${session.uid}`, {role:'manager', displayName:config.displayName,
+    active:true, joinedVia:'code', createdAt:nowIso(), updatedAt:nowIso()}, ['email']);
   remoteRole = 'manager'; S?.setItem(ROLE_KEY, remoteRole);
+  await ensureManagerCodes();
   saveConfig(); renderStatus();
+  toast('المحل جاهز. ابعت كود الكاشير أو QR للي هيشتغلوا، واحفظ كود الاسترداد بره الموبايل.');
   await syncNow('shop-created');
+  await refreshMembers().catch(() => {});
 }
-async function addCashier() {
+async function joinWithCode(codeValue) {
   readForm();
-  if (remoteRole !== 'manager') throw new Error('إضافة كاشير للمدير بس، وبعد ما يعمل المحل ويزامن مرة.');
-  const cashierUid = String($('cloud-cashier-uid')?.value || '').trim();
-  const name = String($('cloud-cashier-name')?.value || '').trim().slice(0, 80);
-  if (!/^[A-Za-z0-9_-]{10,128}$/.test(cashierUid)) throw new Error('اكتب رقم حساب الكاشير UID زي ما ظهر عنده بعد تسجيل الدخول.');
-  await patchDoc(`shops/${config.shopId}/members/${cashierUid}`, {role:'cashier', displayName:name || 'كاشير', active:true, createdAt:nowIso(), updatedAt:nowIso()});
-  if ($('cloud-cashier-uid')) $('cloud-cashier-uid').value = '';
-  if ($('cloud-cashier-name')) $('cloud-cashier-name').value = '';
-  toast('اتضاف الكاشير. يقدر دلوقتي يدخل نفس بيانات المحل ويدوس مزامنة.');
+  const code = formatCode(codeValue || $('cloud-shop-code')?.value || '');
+  if (!isShopCode(code)) throw new Error('اكتب كود المحل زي ما هو، أو امسح QR.');
+  await ensureAnonymousSession();
+  const hash = await codeHash(code);
+  const invite = await getDoc(`shopInvites/${hash}`);
+  if (!invite || invite.active === false || !invite.shopId) {
+    throw new Error('الكود ده مش شغال أو اتلغى. اطلب كود جديد من المدير.');
+  }
+  const role = invite.role === 'manager' ? 'manager' : 'cashier';
+  if (config.shopId && config.shopId !== invite.shopId) {
+    throw new Error('الجهاز ده مربوط بمحل تاني. افصل الجهاز من المزامنة الأول عشان بيانات المحلين ما تختلطش.');
+  }
+  config.shopId = invite.shopId;
+  config.displayName = derivedDisplayName(role);
+  const memberPath = `shops/${config.shopId}/members/${session.uid}`;
+  const existingMember = await getDoc(memberPath).catch(() => null);
+  if (existingMember?.active === false) throw new Error('المدير واقف الجهاز ده من المحل. كلّم المدير يفعّله تاني.');
+  const finalRole = existingMember?.role === 'manager' ? 'manager' : role;
+  await patchDoc(memberPath, {role:finalRole, displayName:config.displayName, active:true,
+    joinedVia:'code', inviteHash:hash,
+    createdAt:existingMember?.createdAt || nowIso(), updatedAt:nowIso()}, ['email']);
+  // ما نسيبش بصمة الكود في مستند العضو بعد ما الدخول يتم.
+  await patchDoc(memberPath, {updatedAt:nowIso()}, ['inviteHash']).catch(() => {});
+  remoteRole = finalRole; S?.setItem(ROLE_KEY, remoteRole);
+  if ($('cloud-shop-code')) $('cloud-shop-code').value = '';
+  if (role === 'manager') {
+    // كود الاسترداد بيتبدل بعد استعماله، عشان القديم ما يفضلش مفتاح مدير شغال.
+    const oldHash = hash;
+    config.recoveryCode = randomCode('manager');
+    config.recoveryHash = await writeInvite('manager', config.recoveryCode);
+    await disableInvite(oldHash).catch(() => {});
+    if (!config.inviteCode) {
+      config.inviteCode = randomCode('cashier');
+      config.inviteHash = await writeInvite('cashier', config.inviteCode);
+    }
+    toast('دخلت كمدير. اتعمل كود استرداد جديد، احفظه بره الموبايل وما تبعتوش لحد.');
+  } else {
+    toast('دخلت المحل بالكود ✅');
+  }
+  saveConfig(); renderStatus();
+  await syncNow('joined');
+  if (remoteRole === 'manager') await refreshMembers().catch(() => {});
+}
+async function rotateCode(role) {
+  readForm();
+  if (remoteRole !== 'manager' || !configured() || !session) throw new Error('تغيير الكود للمدير بس بعد ربط المحل.');
+  const oldHash = role === 'manager' ? config.recoveryHash : config.inviteHash;
+  const code = randomCode(role);
+  const hash = await writeInvite(role, code);
+  if (role === 'manager') { config.recoveryCode = code; config.recoveryHash = hash; }
+  else { config.inviteCode = code; config.inviteHash = hash; }
+  saveConfig(); renderStatus();
+  if (oldHash && oldHash !== hash) await disableInvite(oldHash).catch(() => {
+    toast('اتعمل كود جديد، لكن إلغاء القديم ما كملش. حاول تاني وانت متصل.', 'warning');
+  });
+  toast(role === 'manager' ? 'اتعمل كود استرداد جديد والقديم اتلغى.' : 'اتعمل كود كاشير جديد والقديم اتلغى. اللي دخلوا قبل كده لسه موجودين لحد ما توقفهم من قائمة الأجهزة.');
+}
+async function revokeCashierCode() {
+  if (remoteRole !== 'manager' || !config.inviteHash) throw new Error('ما فيش كود كاشير شغال على الجهاز ده عشان يتلغي.');
+  await disableInvite(config.inviteHash);
+  config.inviteCode = ''; config.inviteHash = '';
+  saveConfig(); renderStatus();
+  toast('كود الكاشير اتلغى. اللي دخلوا قبل كده لسه موجودين لحد ما توقفهم من قائمة الأجهزة.');
+}
+async function refreshMembers() {
+  if (remoteRole !== 'manager' || !configured() || !session) { membersCache = []; renderMembers(); return; }
+  membersCache = await listDocs(`shops/${config.shopId}/members`);
+  renderMembers();
+}
+async function setMemberActive(memberUid, active) {
+  if (remoteRole !== 'manager') throw new Error('إيقاف أو تفعيل الأجهزة للمدير بس.');
+  if (memberUid === session.uid) throw new Error('ما ينفعش توقف جهاز المدير الحالي.');
+  await patchDoc(`shops/${config.shopId}/members/${memberUid}`, {active, updatedAt:nowIso()});
+  toast(active ? 'الجهاز اتفعّل تاني.' : 'الجهاز اتوقف ومش هيقدر يزامن.');
+  await refreshMembers();
+}
+function renderMembers() {
+  const box = $('cloud-members-list');
+  if (!box) return;
+  if (remoteRole !== 'manager') { box.innerHTML = ''; return; }
+  if (!membersCache.length) { box.innerHTML = '<p>لسه ما جبناش قائمة الأجهزة. دوس تحديث القائمة وانت متصل.</p>'; return; }
+  box.innerHTML = membersCache.map(member => {
+    const isSelf = member.id === session?.uid;
+    const roleText = member.role === 'manager' ? '👑 مدير' : '👤 كاشير';
+    const state = member.active === false ? 'موقوف' : 'شغال';
+    return `<div class="cloud-member-row"><div><b>${esc(member.displayName || roleText)}</b><br><small>${roleText} — ${state}${isSelf ? ' — الجهاز ده' : ''}</small></div>${
+      isSelf ? '' : `<button class="adv-btn" type="button" data-member-toggle="${esc(member.id)}" data-active="${member.active === false ? 'true' : 'false'}">${member.active === false ? 'تفعيل' : 'إيقاف'}</button>`
+    }</div>`;
+  }).join('');
+  box.querySelectorAll('[data-member-toggle]').forEach(button => {
+    button.addEventListener('click', () => run(() => setMemberActive(button.dataset.memberToggle, button.dataset.active === 'true')));
+  });
+}
+
+/* ---------- QR scan: camera when supported, manual code always works ---------- */
+function stopQrScan() {
+  if (qrScanTimer) { clearInterval(qrScanTimer); qrScanTimer = null; }
+  qrStream?.getTracks?.().forEach(track => track.stop());
+  qrStream = null;
+  const video = $('cloud-qr-video');
+  if (video) { video.srcObject = null; video.hidden = true; }
+  const stop = $('cloud-stop-qr');
+  if (stop) stop.hidden = true;
+}
+async function scanQr() {
+  const statusEl = $('cloud-qr-status');
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+    if (statusEl) statusEl.textContent = 'مسح QR بالكاميرا مش مدعوم على المتصفح ده. اكتب الكود يدوي، أو اختار صورة QR لو الزر ظاهر.';
+    throw new Error('مسح QR بالكاميرا مش مدعوم هنا. اكتب الكود يدوي.');
+  }
+  const detector = new BarcodeDetector({formats:['qr_code']});
+  qrStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}, audio:false});
+  const video = $('cloud-qr-video');
+  video.srcObject = qrStream;
+  video.hidden = false;
+  $('cloud-stop-qr').hidden = false;
+  await video.play();
+  if (statusEl) statusEl.textContent = 'وجّه الكاميرا على QR كود المحل…';
+  qrScanTimer = setInterval(async () => {
+    try {
+      const codes = await detector.detect(video);
+      const code = extractCodeFromQr(codes?.[0]?.rawValue || '');
+      if (!code) return;
+      stopQrScan();
+      if ($('cloud-shop-code')) $('cloud-shop-code').value = code;
+      if (statusEl) statusEl.textContent = 'اتقرأ الكود، بندخل المحل…';
+      await joinWithCode(code);
+    } catch (error) {
+      if (error?.message && !/detect/i.test(error.message)) {
+        stopQrScan();
+        setStatus('error', error.message);
+        toast(error.message, 'warning');
+      }
+    }
+  }, 350);
+}
+async function scanQrImage(file) {
+  if (!file) return;
+  if (!('BarcodeDetector' in window)) throw new Error('قراءة صورة QR مش مدعومة هنا. اكتب الكود يدوي.');
+  const detector = new BarcodeDetector({formats:['qr_code']});
+  const bitmap = await createImageBitmap(file);
+  const codes = await detector.detect(bitmap);
+  const code = extractCodeFromQr(codes?.[0]?.rawValue || '');
+  if (!code) throw new Error('ما لقيناش كود محل في الصورة دي.');
+  if ($('cloud-shop-code')) $('cloud-shop-code').value = code;
+  await joinWithCode(code);
 }
 
 function remoteToLocalSession(publicDoc, withdrawals, privateDoc, shop) {
@@ -229,9 +447,9 @@ function remoteToLocalSession(publicDoc, withdrawals, privateDoc, shop) {
 
 async function pull() {
   const shop = await getDoc(`shops/${config.shopId}`);
-  if (!shop) throw new Error('المحل ده مش موجود لسه. المدير يعمل «إنشاء محل جديد» الأول.');
+  if (!shop) throw new Error('المحل ده مش موجود لسه. المدير يعمل «إنشاء محل وكود» الأول.');
   const member = await getDoc(`shops/${config.shopId}/members/${session.uid}`);
-  if (!member || member.active === false) throw new Error('حسابك لسه مش مضاف للمحل. ابعت رقم UID اللي ظاهر هنا للمدير يضيفك كاشير.');
+  if (!member || member.active === false) throw new Error('الجهاز ده مش مربوط بالمحل أو المدير واقفه. ادخل بكود المحل من تاني أو كلّم المدير.');
   remoteRole = member.role === 'manager' ? 'manager' : 'cashier';
   S?.setItem(ROLE_KEY, remoteRole);
   if (shop.name) config.shopName = shop.name;
@@ -287,8 +505,8 @@ async function push() {
 async function syncNow(reason = 'manual') {
   if (syncing) return;
   readForm(false);
-  if (!configured()) { setStatus('setup', 'Firebase مربوط جاهز. المدير يعمل محل جديد، والكاشير يكتب رقم المحل من الإعدادات.'); return; }
-  if (!session) { setStatus('setup', 'سجّل الدخول من إعدادات المزامنة الأول.'); return; }
+  if (!configured()) { setStatus('setup', 'المدير يعمل محل ويطلع كود، والكاشير يدخل الكود أو يمسح QR.'); return; }
+  if (!session) { setStatus('setup', 'ادخل بكود المحل الأول.'); return; }
   if (!navigator.onLine) { setStatus('offline', statusText()); return; }
   syncing = true; setStatus('syncing', 'بنزامن سحب الخزنة…');
   try {
@@ -401,7 +619,7 @@ async function enablePush(options = {}) {
   try { cloudSaved = await savePushTokenToCloud(); } catch { cloudSaved = false; }
   pushStatusText = cloudSaved
     ? 'الإشعارات مفعّلة على الجهاز ده، والتوكن محفوظ في حساب المحل.'
-    : 'الإشعارات مفعّلة والتوكن محفوظ على الجهاز ده. هيتحفظ في حساب المحل بعد تسجيل الدخول وربط المحل ونشر قواعد الأمان المحدثة.';
+    : 'الإشعارات مفعّلة والتوكن محفوظ على الجهاز ده. هيتحفظ في حساب المحل بعد الدخول بالكود وربط المحل ونشر قواعد الأمان المحدثة.';
   renderPush();
   if (!options.silent) toast('الإشعارات اتفعّلت على الجهاز ده ✅');
 }
@@ -431,12 +649,9 @@ async function refreshPushToken() {
 }
 
 function readForm(save = true) {
-  const get = id => $(id)?.value?.trim();
   Object.assign(config, DEFAULT_FIREBASE_CONFIG);
-  if ($('cloud-shop-id')) config.shopId = get('cloud-shop-id');
-  if ($('cloud-shop-name')) config.shopName = get('cloud-shop-name').slice(0, 80);
-  if ($('cloud-display-name')) config.displayName = get('cloud-display-name').slice(0, 80);
-  if ($('cloud-email')) config.email = get('cloud-email').toLowerCase();
+  if ($('cloud-display-name')) config.displayName = $('cloud-display-name').value.trim().slice(0, 80);
+  config.shopName = derivedShopName();
   if (save) saveConfig();
   renderStatus();
 }
@@ -446,44 +661,97 @@ function renderStatus() {
   el.className = 'adv-status ' + (status.state === 'ok' ? 'ok' : 'warn');
   el.textContent = statusText();
   const account = $('cloud-account-status');
-  if (account) account.innerHTML = session
-    ? `مسجل دخول: <b>${esc(session.email || '')}</b>${remoteRole ? ` — ${remoteRole === 'manager' ? '👑 مدير' : '👤 كاشير'}` : ''}<br>رقم حسابك UID:<br><code id="cloud-uid">${esc(session.uid)}</code>`
-    : 'لسه ما سجلتش دخول للمزامنة.';
+  if (account) account.innerHTML = session && configured()
+    ? `الجهاز مربوط بمحل <b>${esc(config.shopName || derivedShopName())}</b>${remoteRole ? ` — ${remoteRole === 'manager' ? '👑 مدير' : '👤 كاشير'}` : ''}<br>هيظهر باسم: <b>${esc(config.displayName || derivedDisplayName(remoteRole || 'cashier'))}</b>`
+    : 'لسه ما دخلتش محل بالكود.';
   const pending = $('cloud-pending-status');
   if (pending) pending.textContent = p ? `فيه ${p} حركة محلية مستنية المزامنة، ومحفوظة على الجهاز.` : 'ما فيش حركات مستنية المزامنة.';
   const managerBox = $('cloud-manager-box');
   if (managerBox) managerBox.hidden = remoteRole !== 'manager';
+  const inviteBox = $('cloud-invite-code-box');
+  if (inviteBox) inviteBox.hidden = !(remoteRole === 'manager' && config.inviteCode);
+  const inviteText = $('cloud-invite-code-text');
+  if (inviteText) inviteText.textContent = config.inviteCode || '';
+  const qrBox = $('cloud-invite-qr');
+  if (qrBox && remoteRole === 'manager' && config.inviteCode && window.CashQr) {
+    qrBox.innerHTML = window.CashQr.svg(`CASHSHOP:${normalizeCode(config.inviteCode)}`, {label:'QR كود دخول الكاشير'});
+  } else if (qrBox) qrBox.innerHTML = '';
+  const recoveryBox = $('cloud-recovery-code-box');
+  if (recoveryBox) recoveryBox.hidden = !(remoteRole === 'manager' && config.recoveryCode);
+  const recoveryText = $('cloud-recovery-code-text');
+  if (recoveryText) recoveryText.textContent = config.recoveryCode || '';
+  renderMembers();
   renderPush();
 }
 
 function inject() {
+  // شيل أي إيميل قديم من إعدادات المزامنة؛ الدخول بقى بالكود بس.
+  delete config.email;
   saveConfig();
   const data = $('tab-data');
   if (!data || $('cloud-sync-card')) { renderStatus(); return; }
+  const nameOptions = [...new Set([
+    config.displayName, S?.getItem('userName'), 'المدير', 'كاشير'
+  ].map(value => String(value || '').trim()).filter(Boolean))];
+  const selectedName = config.displayName || S?.getItem('userName') || 'كاشير';
   data.insertAdjacentHTML('beforeend', `
   <details id="cloud-sync-card" class="neu-card settings-accordion" open>
     <summary class="neu-card-title"><span class="title-wrap"><i class="fas fa-cloud"></i><span>المزامنة السحابية لسحب الخزنة</span><span class="vault-new">NEW</span></span><i class="fas fa-chevron-down accordion-arrow"></i></summary>
     <div class="accordion-content cloud-sync">
-      <p>Firebase Spark مربوط جاهز ومجاني وبلا بطاقة، ومش هتكتب أي أكواد ربط. الشغل يفضل شغال أوفلاين، وأول ما النت يرجع السحبات تتزامن بين الموبايلات. المدير بس يشوف مبلغ البداية والمتبقي ويراجع، والكاشير يسجل سحبه بس.</p>
+      <p><b>الدخول بالكود بس</b>، من غير إيميل ولا كلمة سر. المدير يعمل محل ويطلع كود وQR، والكاشير يدخل الكود أو يمسح QR. الشغل يفضل شغال أوفلاين، وأول ما النت يرجع السحبات تتزامن بين الموبايلات.</p>
       <div id="cloud-sync-status" class="adv-status warn"></div>
-      <label>اسم المحل<input id="cloud-shop-name" class="adv-field" maxlength="80" placeholder="اسم المحل"></label>
-      <label>اسمك في المحل<input id="cloud-display-name" class="adv-field" maxlength="80" placeholder="المدير / اسم الكاشير"></label>
-      <label>رقم المحل Shop ID<input id="cloud-shop-id" class="adv-field" dir="ltr" autocomplete="off" placeholder="المدير يعمله، والكاشير يكتبه زي ما هو"></label>
-      <label>الإيميل<input id="cloud-email" class="adv-field" dir="ltr" type="email" autocomplete="username" placeholder="name@example.com"></label>
-      <label>كلمة السر<input id="cloud-password" class="adv-field" dir="ltr" type="password" autocomplete="current-password" placeholder="بتتكتب هنا بس ومش بتتحفظ"></label>
+      <label>هيظهر باسم
+        <select id="cloud-display-name" class="cloud-name-select">
+          ${nameOptions.map(name => `<option value="${esc(name)}" ${name === selectedName ? 'selected' : ''}>${esc(name)}</option>`).join('')}
+        </select>
+      </label>
+      <p>اسم المحل بييجي من بيانات المحل/العهدة اللي على الجهاز: <b>${esc(derivedShopName())}</b></p>
+      <button class="adv-btn primary" id="cloud-create-shop" type="button" style="width:100%">إنشاء محل وكود 👑</button>
+      <label>كود المحل
+        <input id="cloud-shop-code" class="cloud-code-field" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K-XXXX-XXXX-XXXX-XXXX">
+      </label>
       <div class="adv-grid">
-        <button class="adv-btn primary" id="cloud-sign-in" type="button">دخول</button>
-        <button class="adv-btn" id="cloud-sign-up" type="button">إنشاء حساب</button>
-        <button class="adv-btn" id="cloud-create-shop" type="button">إنشاء محل جديد 👑</button>
+        <button class="adv-btn primary" id="cloud-join-code" type="button">دخول بالكود</button>
+        <button class="adv-btn" id="cloud-scan-qr" type="button">📷 مسح QR</button>
+        <button class="adv-btn" id="cloud-qr-image-btn" type="button">اختيار صورة QR</button>
         <button class="adv-btn primary" id="cloud-sync-now" type="button">مزامنة الآن</button>
       </div>
+      <input id="cloud-qr-image" type="file" accept="image/*" hidden>
+      <video id="cloud-qr-video" hidden playsinline muted style="width:100%;border-radius:16px;margin-top:12px;background:#000"></video>
+      <button class="adv-btn" id="cloud-stop-qr" type="button" hidden style="width:100%;margin-top:8px">إيقاف الكاميرا</button>
+      <p id="cloud-qr-status"></p>
       <p id="cloud-account-status"></p>
       <p id="cloud-pending-status"></p>
-      <div class="adv-grid">
-        <button class="adv-btn" id="cloud-copy-shop" type="button">نسخ رقم المحل</button>
-        <button class="adv-btn" id="cloud-copy-uid" type="button">نسخ رقم حسابي UID</button>
-        <button class="adv-btn" id="cloud-save-config" type="button">حفظ بيانات المحل</button>
-        <button class="adv-btn" id="cloud-sign-out" type="button">خروج من المزامنة</button>
+      <div class="cloud-warning">
+        ⚠️ الكود زي مفتاح المحل: أي حد معاه كود الكاشير يقدر يدخل كاشير ويشوف السحبات ويسجل سحب باسمه، لكنه مش هيشوف مبلغ البداية والمتبقي إلا لو المدير فعّل إظهاره للكل.
+        كود استرداد المدير أخطر: أي حد معاه يقدر يدخل مدير، فما تبعتوش لحد واحفظه بره الموبايل.
+        لو الموبايل أو بيانات المتصفح اتمسحت، الكاشير يدخل بالكود تاني، والمدير يدخل بكود الاسترداد. من غير كود الاسترداد، صلاحية المدير على المحل القديم مش هترجع.
+        لو الكود اتسرب، غيّره فوراً ووقف أي جهاز غريب من قائمة الأجهزة.
+      </div>
+      <div id="cloud-manager-box" hidden>
+        <h3>👑 كود الكاشير</h3>
+        <div id="cloud-invite-code-box" class="cloud-code-box" hidden>
+          <span>ابعت الكود ده أو خلي الكاشير يمسح QR:</span>
+          <strong id="cloud-invite-code-text" dir="ltr"></strong>
+          <div id="cloud-invite-qr" style="width:min(240px,80vw);margin:12px auto 0"></div>
+        </div>
+        <div class="adv-grid">
+          <button class="adv-btn" id="cloud-copy-code" type="button">نسخ كود الكاشير</button>
+          <button class="adv-btn" id="cloud-rotate-code" type="button">تغيير كود الكاشير</button>
+          <button class="adv-btn" id="cloud-revoke-code" type="button">إلغاء كود الكاشير</button>
+          <button class="adv-btn" id="cloud-refresh-members" type="button">تحديث قائمة الأجهزة</button>
+        </div>
+        <h3>🔐 كود استرداد المدير</h3>
+        <div id="cloud-recovery-code-box" class="cloud-code-box" hidden>
+          <span>احفظه بره الموبايل وما تبعتوش لحد:</span>
+          <strong id="cloud-recovery-code-text" dir="ltr"></strong>
+        </div>
+        <div class="adv-grid">
+          <button class="adv-btn" id="cloud-copy-recovery" type="button">نسخ كود الاسترداد</button>
+          <button class="adv-btn" id="cloud-rotate-recovery" type="button">تغيير كود الاسترداد</button>
+        </div>
+        <h3>📱 الأجهزة اللي دخلت المحل</h3>
+        <div id="cloud-members-list"></div>
       </div>
       <div id="cloud-push-box">
         <h3>🔔 إشعارات الجهاز</h3>
@@ -491,38 +759,50 @@ function inject() {
         <p id="cloud-push-status"></p>
         <p>تفعيل الإشعارات بيحفظ توكن الجهاز بس. الإرسال التلقائي عند كل سحب لسه مش شغال، لأنه محتاج خدمة إرسال من سيرفر، وCloud Functions في Firebase محتاجة خطة Blaze. مش هنفعّل أي خطة مدفوعة.</p>
       </div>
-      <div id="cloud-manager-box" hidden>
-        <h3>👑 إضافة كاشير</h3>
-        <p>الكاشير يعمل حساب من موبايله ويبعت لك رقم UID اللي ظهر عنده، وانت تضيفه هنا. ما تبعتش كلمة سرك لحد.</p>
-        <label>اسم الكاشير<input id="cloud-cashier-name" class="adv-field" maxlength="80"></label>
-        <label>رقم حساب الكاشير UID<input id="cloud-cashier-uid" class="adv-field" dir="ltr" autocomplete="off"></label>
-        <button class="adv-btn primary" id="cloud-add-cashier" type="button" style="width:100%">إضافة الكاشير للمحل</button>
-      </div>
-      <p>كلمة السر وتوكن الإشعارات مش بيدخلوا النسخة الاحتياطية. لو قفلت المزامنة أو النت قطع، بيانات الخزنة المحلية ما تتمسحش.</p>
+      <button class="adv-btn" id="cloud-sign-out" type="button" style="width:100%">فصل الجهاز ده من المزامنة</button>
+      <p>الأكواد وتوكن الإشعارات مش بيدخلوا النسخة الاحتياطية. لو فصلت الجهاز أو النت قطع، بيانات الخزنة المحلية ما تتمسحش.</p>
     </div>
   </details>`);
-  $('cloud-shop-name').value = config.shopName || '';
-  $('cloud-display-name').value = config.displayName || '';
-  $('cloud-shop-id').value = config.shopId || '';
-  $('cloud-email').value = config.email || session?.email || '';
-  ['cloud-shop-name','cloud-display-name','cloud-shop-id','cloud-email'].forEach(id => $(id)?.addEventListener('change', () => readForm()));
-  $('cloud-sign-in')?.addEventListener('click', () => run(() => signInOrUp(false)));
-  $('cloud-sign-up')?.addEventListener('click', () => run(() => signInOrUp(true)));
+  $('cloud-display-name')?.addEventListener('change', () => readForm());
   $('cloud-create-shop')?.addEventListener('click', () => run(createShop));
+  $('cloud-join-code')?.addEventListener('click', () => run(() => joinWithCode()));
+  $('cloud-shop-code')?.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); run(() => joinWithCode()); }
+  });
+  $('cloud-scan-qr')?.addEventListener('click', () => run(scanQr));
+  $('cloud-stop-qr')?.addEventListener('click', stopQrScan);
+  $('cloud-qr-image-btn')?.addEventListener('click', () => $('cloud-qr-image')?.click());
+  $('cloud-qr-image')?.addEventListener('change', event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    run(() => scanQrImage(file));
+  });
   $('cloud-sync-now')?.addEventListener('click', () => syncNow('manual'));
-  $('cloud-add-cashier')?.addEventListener('click', () => run(addCashier));
-  $('cloud-save-config')?.addEventListener('click', () => { readForm(); toast('اتحفظت بيانات المحل على الجهاز ده بس.'); });
-  $('cloud-copy-shop')?.addEventListener('click', async () => { readForm(); await navigator.clipboard?.writeText(config.shopId || ''); toast(config.shopId ? 'اتنسخ رقم المحل.' : 'لسه ما فيش رقم محل.', config.shopId ? 'success' : 'warning'); });
-  $('cloud-copy-uid')?.addEventListener('click', async () => { await navigator.clipboard?.writeText(session?.uid || ''); toast(session?.uid ? 'اتنسخ رقم حسابك UID.' : 'سجّل الدخول الأول.', session?.uid ? 'success' : 'warning'); });
+  $('cloud-copy-code')?.addEventListener('click', async () => {
+    await navigator.clipboard?.writeText(config.inviteCode || '');
+    toast(config.inviteCode ? 'اتنسخ كود الكاشير.' : 'لسه ما فيش كود كاشير.', config.inviteCode ? 'success' : 'warning');
+  });
+  $('cloud-copy-recovery')?.addEventListener('click', async () => {
+    await navigator.clipboard?.writeText(config.recoveryCode || '');
+    toast(config.recoveryCode ? 'اتنسخ كود الاسترداد. احفظه بره الموبايل.' : 'لسه ما فيش كود استرداد.', config.recoveryCode ? 'success' : 'warning');
+  });
+  $('cloud-rotate-code')?.addEventListener('click', () => run(() => rotateCode('cashier')));
+  $('cloud-revoke-code')?.addEventListener('click', () => run(revokeCashierCode));
+  $('cloud-rotate-recovery')?.addEventListener('click', () => run(() => rotateCode('manager')));
+  $('cloud-refresh-members')?.addEventListener('click', () => run(refreshMembers));
   $('cloud-sign-out')?.addEventListener('click', async () => {
+    stopQrScan();
     if (S?.getItem(PUSH_ENABLED_KEY) === 'true') {
       S?.setItem(PUSH_ENABLED_KEY, 'false');
-      try { await savePushTokenToCloud(); } catch { /* الخروج المحلي يكمل */ }
+      try { await savePushTokenToCloud(); } catch { /* الفصل المحلي يكمل */ }
       S?.setItem(PUSH_ENABLED_KEY, 'true');
       S?.removeItem(PUSH_CLOUD_SIGNATURE_KEY);
     }
-    session = null; remoteRole = ''; saveSession(); S?.removeItem(ROLE_KEY);
-    setStatus('setup', 'خرجت من المزامنة. بيانات الخزنة المحلية زي ما هي ومش هتتمسح.');
+    session = null; remoteRole = ''; membersCache = [];
+    config.shopId = ''; config.inviteCode = ''; config.inviteHash = '';
+    config.recoveryCode = ''; config.recoveryHash = '';
+    saveSession(); saveConfig(); S?.removeItem(ROLE_KEY);
+    setStatus('setup', 'اتفصل الجهاز من المزامنة. بيانات الخزنة المحلية زي ما هي، والدخول تاني بالكود.');
     renderPush();
   });
   $('cloud-push-enabled')?.addEventListener('change', event => {
@@ -531,11 +811,14 @@ function inject() {
   });
   renderStatus();
   refreshPushToken().catch(() => {});
-  if (configured() && session && navigator.onLine) setTimeout(() => syncNow('start'), 1200);
+  if (configured() && session && navigator.onLine) {
+    setTimeout(() => syncNow('start'), 1200);
+    if (remoteRole === 'manager') setTimeout(() => refreshMembers().catch(() => {}), 1800);
+  }
 }
 
 if (typeof window !== 'undefined') {
-  window.CashSync = {syncNow, statusText, role:() => remoteRole, uid:() => session?.uid || '', configured, firebaseConfigured, pendingCount, enablePush, disablePush};
+  window.CashSync = {syncNow, statusText, role:() => remoteRole, uid:() => session?.uid || '', configured, firebaseConfigured, pendingCount, enablePush, disablePush, joinWithCode, createShop};
   document.addEventListener('DOMContentLoaded', () => setTimeout(inject, 0));
   if (document.readyState !== 'loading') setTimeout(inject, 0);
   document.addEventListener('cash-vault-changed', e => { renderStatus(); if (e.detail?.reason !== 'vault-remote-merge') scheduleSync(); });
@@ -544,5 +827,5 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow('visible'); });
   setInterval(() => { if (!document.hidden) syncNow('poll'); }, 60000);
 }
-if (typeof module !== 'undefined') module.exports = {encodeFields, decodeFields, encodeValue, decodeValue, DEFAULT_FIREBASE_CONFIG, DEFAULT_VAPID_PUBLIC_KEY};
+if (typeof module !== 'undefined') module.exports = {encodeFields, decodeFields, encodeValue, decodeValue, DEFAULT_FIREBASE_CONFIG, DEFAULT_VAPID_PUBLIC_KEY, normalizeCode, formatCode, isShopCode, randomCode, codeHash, extractCodeFromQr};
 })();
